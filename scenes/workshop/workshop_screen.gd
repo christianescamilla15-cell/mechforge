@@ -31,7 +31,7 @@ extends Control
 signal closed
 
 ## Lo que se puede abrir por su nombre (show_page).
-const CONSOLES: Array[String] = ["mejoras", "habilidades", "robot", "ajustes", "arbol"]
+const CONSOLES: Array[String] = ["mejoras", "habilidades", "robot", "ajustes", "arbol", "piloto"]
 const COLOR_GOLD := Color("ffd36b")
 
 var main: MainScreen
@@ -96,6 +96,7 @@ func _ready() -> void:
 	console.skill_picked.connect(learn)
 	console.tree_picked.connect(learn_tree)
 	console.page_picked.connect(open_console)
+	console.pilot_picked.connect(raise_pilot)
 	console.remove_pressed.connect(_on_robot_removed)
 	console.setting_changed.connect(_on_setting_changed)
 	console.quit_pressed.connect(func() -> void: get_tree().quit(0))
@@ -333,6 +334,8 @@ func _console_state() -> Dictionary:
 			return brief.skill_tree(main._profile)
 		"arbol":
 			return TreeBrief.state(main._tree, main._shop, main._profile)
+		"piloto":
+			return PilotPage.state(main._pilots, main._profile, main._player_level())
 		"ajustes":
 			return WallConsole.settings_state(main._settings, true)
 	return brief.robot(main._profile, main.robot_name(main._profile.active))
@@ -841,6 +844,15 @@ func buy_upgrade(track: String) -> void:
 ## Aprende la siguiente habilidad de una rama.
 func learn(id: String) -> void:
 	if main._skills.learn(main._profile, id, main._player_level()) != "":
+		return
+	Sfx.play("ui_habilidad")
+	main._save()
+	refresh()
+
+
+## Sube una habilidad del piloto (OBS-024) con un punto de piloto.
+func raise_pilot(skill: String) -> void:
+	if main._pilots.raise(main._profile, skill, main._player_level()) != "":
 		return
 	Sfx.play("ui_habilidad")
 	main._save()

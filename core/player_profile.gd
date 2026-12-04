@@ -70,6 +70,8 @@ var exterminio_robot: int = 0
 ## Las mejoras de campo que eligio en la oleada en curso (OBS-057,
 ## FieldUpgrades): [{"id", "slot"}]. Se borran al acabar la oleada.
 var exterminio_field: Array[Dictionary] = []
+## El piloto (OBS-024, PilotBook): {"name", "skills": {habilidad: nivel}}.
+var pilot: Dictionary = {}
 ## Puntos de mejora (OBS-051): se ganan en la racha de la arena y se gastan
 ## en las ramas del arbol que salen de la armeria. `arena_points` es el bote
 ## de puntos sin cobrar de la racha en marcha; se pierde con el de celdas.
@@ -530,6 +532,7 @@ func to_dict() -> Dictionary:
 		"exterminio_live": exterminio_live,
 		"exterminio_robot": exterminio_robot,
 		"exterminio_field": exterminio_field.duplicate(true),
+		"pilot": pilot.duplicate(true),
 		"upgrade_points": upgrade_points,
 		"arena_points": arena_points,
 		"tree": tree.duplicate(),
@@ -573,6 +576,8 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 	profile.exterminio_live = bool(data.get("exterminio_live", false))
 	profile.exterminio_robot = maxi(0, int(data.get("exterminio_robot", 0)))
 	profile.arena_robot = maxi(0, int(data.get("arena_robot", 0)))
+	var pilot: Variant = data.get("pilot", {})
+	profile.pilot = (pilot as Dictionary).duplicate(true) if pilot is Dictionary else {}
 	for pick: Variant in data.get("arena_field", []):
 		if pick is Dictionary:
 			profile.arena_field.append(pick)

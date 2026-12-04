@@ -343,9 +343,10 @@ func console_rects(kind: String) -> Array[Rect2]:
 				_terminal_rects.get(kind, Rect2()),
 				Rect2(size.x * 0.03, size.y * 0.085, size.x * 0.37, size.y * 0.63)
 			]
-		"habilidades":
+		"habilidades", "piloto":
+			# El piloto (OBS-024) sale en la pantalla del entrenamiento.
 			return [
-				_terminal_rects.get(kind, Rect2()),
+				_terminal_rects.get("habilidades", Rect2()),
 				Rect2(size.x * 0.585, size.y * 0.085, size.x * 0.4, size.y * 0.63)
 			]
 		"ajustes":

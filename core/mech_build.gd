@@ -18,6 +18,9 @@ const RESISTANCE_CLASH := "dos módulos dan la misma resistencia (%s y %s): solo
 @export var upgrades: ArenaUpgrades
 ## Habilidades del arbol del jugador (SkillTree); null = ninguna.
 @export var skills: SkillSet
+## El nombre del piloto que lo lleva (OBS-024): de el salen sus colores
+## cuando se rompe la cabina; "" = los del robot.
+@export var pilot: String = ""
 @export var torso: ItemDef
 @export var legs: ItemDef
 @export var sides: Array[ItemDef] = []

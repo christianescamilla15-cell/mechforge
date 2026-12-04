@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "comment": "Pilotos (OBS-024 y OBS-058, core/pilot_book.gd). Del usuario: 'dentro de los robots hay personas'; la habilidad del piloto mejora el ataque, la defensa y demas, y con el 20 % de vida o menos se rompe la parte de arriba y se ve la persona. El jugador gana un punto de piloto cada levels_per_point niveles y lo pone en una de sus cuatro habilidades (hasta max_level cada una). effects: lo que da cada nivel, con los nombres de SkillSet (damage, crit, health, repair_share, bastion, cooling) y dos propios: initiative (probabilidad de mas de empezar el combate) y ult_gain (lo que se llena de mas el medidor de definitiva). Los pilotos rivales llevan la parte de las habilidades del jugador que diga su kit (RivalGear) y un nombre de callsigns, al azar de su semilla. default_name: el del piloto del jugador hasta que lo cambie.",
+  "levels_per_point": 2,
+  "max_level": 10,
+  "default_name": "As",
+  "skills": {
+    "punteria": {"effects": {"damage": 0.02, "crit": 0.01}},
+    "mecanica": {"effects": {"health": 0.02, "repair_share": 0.01}},
+    "reflejos": {"effects": {"bastion": 0.03, "initiative": 0.04}},
+    "temple": {"effects": {"cooling": 0.03, "ult_gain": 0.05}}
+  },
+  "callsigns": [
+    "Sable", "Brasa", "Cobalto", "Vértigo", "Ceniza", "Trueno", "Escarcha", "Mástil",
+    "Ónix", "Tizón", "Garra", "Cierzo", "Plomo", "Ventisca", "Ámbar", "Rayo",
+    "Cuervo", "Fragua", "Médula", "Lince", "Hierro", "Sombra", "Nácar", "Bruma",
+    "Cometa", "Zarpa", "Granito", "Ascua", "Ciclón", "Óxido", "Tormenta", "Duna"
+  ]
+}

@@ -631,7 +631,7 @@ func slot_rect(slot: String) -> Rect2:
 func _draw_condition(torso: Rect2) -> void:
 	if _dead:
 		return
-	MechWear.draw_smoke_and_fire(self, torso, health_ratio, _time, _wear_salt())
+	MechWear.draw_smoke_and_fire(self, torso, health_ratio, _time, _wear_salt(), build.pilot)
 	# Sobrecargado por un critico: los mismos arcos que con poca energia.
 	var sparking := 0.0 if stunned else energy_ratio
 	MechWear.draw_low_energy(self, torso, sparking, _time, _wear_salt())

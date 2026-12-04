@@ -696,3 +696,55 @@ func exterminio_test() -> void:
 	)
 	await shot("perdio")
 	get_tree().quit(0)
+
+
+## Los pilotos (OBS-024, `--menu-shot=piloto`): de la pagina de
+## entrenamiento a la del piloto por su rotulo, subir una habilidad con el
+## raton y un combate con los dos robots al 15 % de vida, con la cabina rota
+## y el piloto a la vista. Sin guardar.
+func pilot_test() -> void:
+	var profile := main._profile
+	main._show_menu()
+	await get_tree().create_timer(0.8).timeout
+	var workshop := main.open_workshop()
+	workshop.open_console("habilidades")
+	await get_tree().create_timer(0.8).timeout
+	var console := workshop._stage.console
+	await _click(console.global_position + console.zone_rect("page:piloto").get_center())
+	await get_tree().create_timer(0.8).timeout
+	await shot("piloto")
+	var level := main._player_level()
+	print("PILOTO nivel=%d puntos=%d" % [level, main._pilots.points_left(profile, level)])
+	var at := console.global_position + console.zone_rect("pilot:punteria").get_center()
+	await _move(at)
+	await get_tree().create_timer(0.4).timeout
+	await shot("piloto_fila")
+	await _click(at)
+	await get_tree().create_timer(0.5).timeout
+	await shot("piloto_subida")
+	print("PILOTO habilidades=%s" % [PilotBook.levels(profile)])
+	main._on_arena_pressed()
+	var battle := main._battle
+	print("PILOTO empieza=%d rival=%s" % [battle.starter, main._spec.get("enemy")])
+	await get_tree().create_timer(4.0).timeout
+	# Lo que ensena la pantalla sale de su instantanea (_state), no del motor;
+	# se deja al 15 % en cada cuadro hasta tener las capturas.
+	var low := func() -> void:
+		for i in 2:
+			var health := battle.engine.mechs[i].max_health * 15 / 100
+			battle.engine.mechs[i].health = health
+			battle._state[i]["health"] = health
+		battle._show_state()
+	get_tree().process_frame.connect(low)
+	await get_tree().create_timer(0.6).timeout
+	print(
+		(
+			"PILOTO pilotos=%s / %s"
+			% [battle.engine.mechs[0].build.pilot, battle.engine.mechs[1].build.pilot]
+		)
+	)
+	await shot("cabina")
+	await get_tree().create_timer(0.15).timeout
+	await shot("cabina_2")
+	get_tree().process_frame.disconnect(low)
+	get_tree().quit(0)

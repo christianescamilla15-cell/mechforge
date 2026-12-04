@@ -58,7 +58,12 @@ static func draw_marks(canvas: CanvasItem, torso: Rect2, health_ratio: float, sa
 ## Humo que sube del torso hacia atras (el mech mira a +x), y con muy poca
 ## vida, llamas y chispas.
 static func draw_smoke_and_fire(
-	canvas: CanvasItem, torso: Rect2, health_ratio: float, time: float, salt: int
+	canvas: CanvasItem,
+	torso: Rect2,
+	health_ratio: float,
+	time: float,
+	salt: int,
+	pilot: String = ""
 ) -> void:
 	var level := stage(health_ratio)
 	if level < 2 or torso.size == Vector2.ZERO:
@@ -78,11 +83,15 @@ static func draw_smoke_and_fire(
 			var radius := lerpf(6.0, 26.0, phase) * (1.35 if heavy else 1.1)
 			var alpha := (0.5 if heavy else 0.48) * (1.0 - phase)
 			canvas.draw_circle(vents[v] + drift, radius, Color(shade, shade, shade + 0.02, alpha))
-	if not heavy:
-		return
-	_flames(canvas, vents[0] + Vector2(4.0, 6.0), time, 1.0)
-	_flames(canvas, vents[1] + Vector2(-2.0, 8.0), time + 0.37, 0.75)
-	_sparks(canvas, vents[1], time, salt)
+	if heavy:
+		_flames(canvas, vents[0] + Vector2(4.0, 6.0), time, 1.0)
+		_flames(canvas, vents[1] + Vector2(-2.0, 8.0), time + 0.37, 0.75)
+		_sparks(canvas, vents[1], time, salt)
+	# Con muy poca vida se rompe la cabina y se ve al piloto (OBS-024),
+	# encima del fuego para que se vea.
+	if health_ratio <= PilotSprite.SHOWS_BELOW:
+		var face := PilotSprite.salt_of(pilot) if pilot != "" else salt
+		PilotSprite.draw_cockpit(canvas, torso, time, face)
 
 
 ## Arcos electricos alrededor del torso cuando le queda poca energia.

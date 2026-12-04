@@ -48,6 +48,8 @@ var keep_buffs := false
 var states: StateConfig
 ## El medidor de definitiva (OBS-055, UltimateConfig); null si no lo lleva.
 var ultimate: UltimateConfig
+## Quien empieza (0 el jugador, 1 el rival); -1, el de la semilla.
+var starter := -1
 ## Si no es null, la IA juega tambien por el jugador (pruebas automaticas).
 var player_ai: BattleAI
 ## Si no es null, elige las jugadas del jugador pero las ejecuta a traves de
@@ -125,7 +127,8 @@ func start(
 	rules = p_rules
 	# Con su caracter, si el rival lo tiene (TemperLibrary).
 	enemy_ai = BattleAI.new(difficulty, seed_value + 1, temper)
-	engine = BattleEngine.new(rules, build_player, build_enemy, seed_value, seed_value % 2)
+	var first := starter if starter >= 0 else seed_value % 2
+	engine = BattleEngine.new(rules, build_player, build_enemy, seed_value, first)
 	# Los robots seguidos del Exterminio (OBS-055): el jugador sigue como
 	# acabo el combate anterior, sin reparar.
 	if carry != null:

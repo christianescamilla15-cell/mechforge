@@ -55,6 +55,8 @@ var progression: Progression
 var styles: StyleLibrary
 ## Los prototipos del especialista (GDD 8.6); sin ella, las piezas van sin.
 var prototypes: PrototypeLibrary
+## El piloto (OBS-024): lo que dan sus habilidades se suma al robot.
+var pilots: PilotBook
 ## Los aspectos de cada pieza (OBS-051); sin ellos, las piezas van sin.
 var aspects: PieceAspects
 ## Las armas de arena y el arbol que las forja (OBS-051); sin ellos, sin rango.
@@ -114,6 +116,8 @@ func build_of(profile: PlayerProfile, spec: Dictionary, parts: Dictionary = {}) 
 		gear.apply_build(build, profile, tree_effects(profile))
 	if aspects != null:
 		aspects.apply_build(build, profile.aspects)
+	if pilots != null:
+		build.skills.add(pilots.effects(PilotBook.levels(profile)))
 	return build
 
 
@@ -125,6 +129,7 @@ func plain_build(profile: PlayerProfile) -> MechBuild:
 	bare.aspects.clear()
 	bare.arena_gear.clear()
 	bare.tree.clear()
+	bare.pilot.clear()
 	return build_of(bare, bare.build)
 
 

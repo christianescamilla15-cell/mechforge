@@ -448,6 +448,25 @@ Unas 58 piezas con nombres propios (nunca los del original).
 
 **Orden:** elegir la cadena del torso piloto → exportarla → nombres en el juego → el resto de torsos, piernas, especiales y armas, por lotes.
 
+### 8.8 Los pilotos (2026-12-04, OBS-024)
+
+**Lo que pidió el usuario.** "Dentro de los robots hay personas." La habilidad del piloto ("inteligencia, mecánica, etc.") mejora el ataque, la defensa y demás; y con el 20 % de vida o menos "se rompa la parte superior y se vea la persona… animada tipo Metal Slug", sin darle mucho protagonismo todavía.
+
+**Sus habilidades** (`data/pilots.json`, `PilotBook`). El jugador gana un punto de piloto cada dos niveles (en el nivel 30, 15) y lo pone en una de cuatro habilidades, hasta 10 niveles cada una. Cada nivel da:
+
+| Habilidad | Cada nivel |
+|---|---|
+| Puntería | +2 % de daño, +1 % de crítico |
+| Mecánica | +2 % de vida, cada reparación cura un 1 % más |
+| Reflejos | +3 % de bastión (el primer golpe de cada turno pega menos), +4 % de probabilidad de empezar el combate |
+| Temple | +3 % de enfriamiento, la definitiva se carga un 5 % más |
+
+Son efectos de `SkillSet`, así que se suman al robot como el árbol y el entrenamiento; dos son nuevos: `initiative` (quién empieza: la mitad de siempre más la diferencia entre los reflejos de los dos, hasta un 95 %; `PilotBook.starts_first`) y `ult_gain` (lo que se llena de más el medidor de definitiva, §2.2d). Se suben en la consola del hangar: desde la página de entrenamiento, el rótulo «PILOTO ›» lleva a la del piloto (retrato, nombre, nivel, las cuatro con sus diez segmentos y lo que da cada nivel; se pulsa una para subirla). Lo que da cada nivel sale de los datos, no de los textos.
+
+**Los rivales también llevan piloto.** En la racha y el Exterminio, su kit (§9.2, OBS-057) lleva la misma parte de las habilidades del piloto del jugador que del resto de sus mejoras, y un nombre de guerra que sale de su semilla (32 en los datos: Sable, Brasa, Cobalto…); el monitor lo dice («piloto Sable (8)»). Medido con su partida y 15 puntos repartidos (puntería 8, mecánica 4, reflejos 3): en el Exterminio no mueve la dificultad (oleadas 11/16/19/21: 92/8/17/25 % con piloto, 92/17/25/17 % sin él, 12 por oleada), porque el rival lleva su parte; en la racha, los combates 15 a 19 igual (89/92/92/83/67 % contra 88/100/100/83/67 %) y el 20, 42 % contra 58 % (2 de 12, ruido): llega al final el 16 % con piloto y el 26 % sin él.
+
+**La cabina rota** (`PilotSprite`, pixel art dibujado por código). Con el 20 % de vida o menos se abre un agujero en lo alto del torso, con cristales rotos y la alarma latiendo, y asoma el piloto: dos fotogramas (las manos en los mandos; el brazo arriba y la boca abierta) y una gota de sudor. Va de perfil, como los robots; el tamaño sigue al del torso. Sus colores (traje y piel) salen de su nombre, así que el del jugador es el mismo en combate que en el retrato de la consola. Se dibuja encima del fuego.
+
 ## 9. Campaña
 **Visión (del usuario, 2026-11-16):** recuperar la versión antigua de Super Mechs para un jugador. Empiezas con un robot sencillo y avanzas combate a combate hasta un jefe superior al que solo se vence con táctica. Aquella versión era una demo que no pasaba de los primeros 10 combates; aquí va completa. La meta es unir la originalidad y el detalle del juego antiguo con las mecánicas de combate modernas. No hay multijugador.
 

@@ -358,6 +358,11 @@ func _outfit(
 		said.append(Txt.t("rival_field", [picks.size()]))
 	entry["traits"] = " · ".join(said)
 	entry["outfit"] = dressed
+	# Su piloto (OBS-024), con su nivel.
+	var pilot: Dictionary = dressed.get("pilot", {})
+	if str(pilot.get("name", "")) != "":
+		var said_pilot := Txt.t("rival_pilot", [pilot["name"], int(pilot["level"])])
+		entry["detail"] = str(entry["detail"]) + " · " + said_pilot
 	entry["field_line"] = field_line(picks)
 
 

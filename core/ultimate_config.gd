@@ -93,6 +93,7 @@ func on_hit(
 	_data: Dictionary
 ) -> void:
 	var share := float(damage) / float(maxi(target.max_health, 1))
+	# El temple del piloto (OBS-024) lo llena mas.
 	if not user.firing_ult:
-		user.ult = minf(1.0, user.ult + deal * share)
-	target.ult = minf(1.0, target.ult + take * share)
+		user.ult = minf(1.0, user.ult + deal * share * (1.0 + user.skill("ult_gain")))
+	target.ult = minf(1.0, target.ult + take * share * (1.0 + target.skill("ult_gain")))

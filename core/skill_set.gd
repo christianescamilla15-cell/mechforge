@@ -57,6 +57,10 @@ const WHOLE: Array[String] = [
 ## para el bastion del primer golpe de cada turno del rival.
 @export var regen: float = 0.0
 @export var bastion: float = 0.0
+## Del piloto (OBS-024, PilotBook): probabilidad de mas de empezar el
+## combate y lo que se llena de mas el medidor de definitiva.
+@export var initiative: float = 0.0
+@export var ult_gain: float = 0.0
 ## Enteros: casillas de mas al andar, disparos de mas del asistente y golpes
 ## que para el escudo del dron en cada combate.
 @export var mobility: int = 0

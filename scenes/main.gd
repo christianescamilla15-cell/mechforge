@@ -41,6 +41,7 @@ const LIVE_SHOTS: Dictionary[String, String] = {
 	"exterminio": "exterminio_test",
 	"garaje": "garage_test",
 	"misiones": "missions_test",
+	"piloto": "pilot_test",
 }
 
 var _rules := RulesConfig.new()
@@ -85,6 +86,8 @@ var _terrain: TerrainConfig
 var _states: StateConfig
 ## El medidor de definitiva (OBS-055).
 var _ultimate: UltimateConfig
+## Los pilotos (OBS-024).
+var _pilots: PilotBook
 ## De donde sale la fuerza del rival (OBS-057): su kit y sus mejoras de campo.
 var _rival_gear: RivalGear
 var _field: FieldUpgrades
@@ -137,6 +140,7 @@ func _ready() -> void:
 	_terrain = TerrainConfig.load_file("res://data/terrain.json")
 	_states = StateConfig.load_file("res://data/states.json")
 	_ultimate = UltimateConfig.load_file("res://data/ultimate.json")
+	_pilots = PilotBook.load_file("res://data/pilots.json")
 	_field = FieldUpgrades.load_file("res://data/field_upgrades.json")
 	_brief.rules = _rules
 	_brief.catalog = _catalog
@@ -166,6 +170,8 @@ func _ready() -> void:
 		_rival_gear.set(key, get("_" + key))
 	_rival_gear.prototypes = _prototypes
 	_rival_gear.skill_tree = _skills
+	_rival_gear.pilots = _pilots
+	_bench.pilots = _pilots
 	_brief.rival_gear = _rival_gear
 	_brief.field = _field
 	_arena_seed = randi()
@@ -812,6 +818,16 @@ func _start_battle(spec: Dictionary) -> void:
 	_battle.keep_buffs = spec["mode"] == "exterminio" or spec.has("robot_tag")
 	_battle.states = _states if _states.enabled_for(spec["mode"]) else null
 	_battle.ultimate = _ultimate if _ultimate.enabled_for(spec["mode"]) else null
+	# El piloto (OBS-024): lo que dan sus habilidades, y sus reflejos contra
+	# los del rival deciden quien empieza.
+	player_build.skills.add(_pilots.effects(PilotBook.levels(_profile)))
+	player_build.pilot = _pilots.name_of(_profile)
+	var rival: Dictionary = spec.get("rival_outfit", {}).get("pilot", {})
+	enemy_build.pilot = str(rival.get("name", _pilots.callsign(int(spec["seed"]))))
+	var first := RandomNumberGenerator.new()
+	first.seed = hash([int(spec["seed"]), "empieza"])
+	var edge := player_build.skills.initiative - enemy_build.skills.initiative
+	_battle.starter = 0 if first.randf() < PilotBook.starts_first(edge) else 1
 	_battle.start(
 		_rules,
 		player_build,

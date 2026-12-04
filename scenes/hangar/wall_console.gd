@@ -25,6 +25,8 @@ signal skill_picked(id: String)
 signal tree_picked(id: String)
 ## El rotulo de arriba: pasar a otra pantalla ("arbol" o "mejoras").
 signal page_picked(kind: String)
+## Una habilidad del piloto que se puede subir (OBS-024, PilotPage).
+signal pilot_picked(skill: String)
 signal remove_pressed
 ## Un ajuste cambiado: "speed" (indice), "fullscreen" (bool) o
 ## "volume:<canal>" (de 0 a 1).
@@ -40,6 +42,13 @@ const BAD := Color("ff7d6b")
 const MUTED := Color("7fb5c4")
 const LINE := Color("3fd0e6")
 const TEXT := Color("bfefff")
+## Las paginas con rotulo para pasar a otra: {pagina: [a cual, su texto]}.
+const TABS := {
+	"mejoras": ["arbol", "console_tree_tab"],
+	"arbol": ["mejoras", "console_armory_tab"],
+	"habilidades": ["piloto", "console_pilot_tab"],
+	"piloto": ["habilidades", "console_skills_tab"],
+}
 const PAD := 16.0
 const HEAD := 46.0
 const FOOT := 58.0
@@ -186,7 +195,11 @@ func _layout_zones() -> void:
 				_zones["row:" + str(rows[i]["id"])] = Rect2(
 					glass.position.x + 6.0, top + i * each, glass.size.x - 12.0, each - 3.0
 				)
+		"piloto":
+			_zones["page:habilidades"] = _tab_rect()
+			_zones.merge(PilotPage.layout(glass, state))
 		"habilidades":
+			_zones["page:piloto"] = _tab_rect()
 			var branches: Array = state.get("branches", [])
 			for b in branches.size():
 				var nodes: Array = branches[b]["nodes"]
@@ -308,6 +321,14 @@ func press(zone: String) -> void:
 			tree_picked.emit(str(picked["id"]))
 		else:
 			Sfx.play("ui_cerrar")
+	elif zone.begins_with("pilot:"):
+		var ok := false
+		for row: Dictionary in state.get("skills", []):
+			ok = ok or ("pilot:" + str(row["id"]) == zone and str(row["reason"]) == "")
+		if ok:
+			pilot_picked.emit(zone.trim_prefix("pilot:"))
+		else:
+			Sfx.play("ui_cerrar")
 	elif zone.begins_with("page:"):
 		Sfx.play("ui_clic")
 		page_picked.emit(zone.trim_prefix("page:"))
@@ -426,7 +447,9 @@ func _draw() -> void:
 			_draw_settings(glass, alpha)
 		"arbol":
 			_draw_tree(glass, alpha)
-	if str(state.get("kind", "")) in ["mejoras", "arbol"]:
+		"piloto":
+			PilotPage.draw(self, glass, state, _zones, _hover, alpha, _time)
+	if str(state.get("kind", "")) in TABS:
 		_draw_tab(alpha)
 
 
@@ -621,13 +644,13 @@ func _draw_skills(glass: Rect2, alpha: float) -> void:
 
 ## El rotulo para pasar entre la armeria y el arbol de mejoras.
 func _draw_tab(alpha: float) -> void:
-	var on_tree := str(state.get("kind", "")) == "arbol"
-	var zone := "page:mejoras" if on_tree else "page:arbol"
+	var tab: Array = TABS[str(state.get("kind", ""))]
+	var zone := "page:" + str(tab[0])
 	var rect: Rect2 = _zones.get(zone, Rect2())
 	var hover := _hover == zone
 	draw_rect(rect, Color(GOLD, (0.25 if hover else 0.1) * alpha))
 	draw_rect(rect, Color(GOLD, 0.8 * alpha), false, 1.5)
-	var label := Txt.t("console_armory_tab" if on_tree else "console_tree_tab")
+	var label := Txt.t(str(tab[1]))
 	_text(
 		rect.position + Vector2(0, 17),
 		label,

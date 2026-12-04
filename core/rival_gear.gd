@@ -27,6 +27,7 @@ var prototypes: PrototypeLibrary
 var gear: ArenaGear
 var tree: UpgradeTree
 var skill_tree: SkillTree
+var pilots: PilotBook
 
 
 static func load_file(path: String) -> RivalGear:
@@ -103,7 +104,16 @@ func kit(player: PlayerProfile, share: float, zone_armory: int, training: int = 
 		"arena": roundi(arena * share),
 		"tree": learned,
 		"skills": trained,
+		"pilot": _pilot_part(player, share),
 	}
+
+
+## Las habilidades de su piloto: esa parte de las del piloto del jugador.
+static func _pilot_part(player: PlayerProfile, share: float) -> Dictionary:
+	var out := {}
+	for skill in PilotBook.SKILLS:
+		out[skill] = roundi(PilotBook.level_of(player, skill) * share)
+	return out
 
 
 ## Viste al rival con su kit, como el juego viste el robot del jugador: sus
@@ -146,6 +156,9 @@ func dress(build: MechBuild, rival_kit: Dictionary, kits: Dictionary = {}) -> vo
 	learned.assign(rival_kit.get("tree", []))
 	var grown := tree.effects_for(learned)
 	build.skills.add(grown)
+	# Y lo que da su piloto (OBS-024).
+	if pilots != null:
+		build.skills.add(pilots.effects(rival_kit.get("pilot", {})))
 	build.upgrades.backfire += float(grown.get("backfire", 0.0))
 	build.upgrades.assist += float(grown.get("assist", 0.0))
 
@@ -175,7 +188,12 @@ func outfit(
 		var count := field.for_wave(wave) if wave >= 0 else field.for_streak(step)
 		picks = field.draw(build, count, rng)
 		field.apply(build, picks)
-	return {"kit": rival_kit, "field": picks}
+	# Su piloto, con nombre de guerra y nivel (la suma de sus habilidades).
+	var level := 0
+	for skill: String in rival_kit["pilot"]:
+		level += int(rival_kit["pilot"][skill])
+	var callsign := pilots.callsign(seed_value) if pilots != null else ""
+	return {"kit": rival_kit, "field": picks, "pilot": {"name": callsign, "level": level}}
 
 
 ## Sus armas de brazo y hombro, cambiadas por las de arena de su forma y

@@ -119,6 +119,10 @@ func _initialize() -> void:
 	rival_gear.gear = brief.gear
 	rival_gear.tree = tree
 	rival_gear.skill_tree = skills
+	# Los pilotos (OBS-024): el del jugador y la parte que lleva el rival.
+	var pilots := PilotBook.load_file("res://data/pilots.json")
+	rival_gear.pilots = pilots
+	brief.pilots = pilots
 	var use_gear := not args.has("plus")
 	# Mejoras de campo (OBS-057): las que traen los rivales y, en el
 	# Exterminio, la que elige el jugador entre robots. --rival-field=N fija
