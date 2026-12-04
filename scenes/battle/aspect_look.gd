@@ -33,6 +33,16 @@ const COLORS: Dictionary[String, Color] = {
 	"ligereza": Color("bff7ff"),
 	"disipacion": HOT,
 	"reactor": CORE,
+	"pisada": Color("ff9a3d"),
+	"grebas": Color("c9d6e8"),
+	"brasas": HOT,
+	"arco": ENERGY,
+}
+## Los aspectos de las piernas (OBS-045) se ven con las capas de los de las
+## armas y el torso: las grebas como la aleacion, la pisada como la potencia,
+## las brasas como la disipacion y el arco como la eficiencia.
+const LOOKS_LIKE: Dictionary[String, String] = {
+	"grebas": "aleacion", "pisada": "potencia", "brasas": "disipacion", "arco": "eficiencia"
 }
 ## El rango de un arma de arena (ArenaGear, OBS-051): bronce, plata y oro.
 ## Lo dibuja como el aspecto "rango" (MechSprites.draw_dressed).
@@ -85,6 +95,7 @@ static func draw(
 	levels: Dictionary,
 	time: float
 ) -> void:
+	levels = seen(levels)
 	_under(canvas, texture, box, tint, levels, time)
 	canvas.draw_texture_rect(texture, box, false, metal_tint(tint, levels))
 	_over(canvas, texture, box, tip, element, tint, levels, time)
@@ -93,12 +104,38 @@ static func draw(
 ## El tono de la pieza por su material: cada nivel tine un poco mas, y los
 ## tramos 4, 7 y 10 cambian de metal.
 static func metal_tint(tint: Color, levels: Dictionary) -> Color:
+	levels = seen(levels)
 	var level := maxi(_level(levels, "material"), _level(levels, "aleacion"))
 	if level <= 0:
 		return tint
 	var metal := METALS[mini(floori((level - 1) / 3.0), METALS.size() - 1)]
 	var mixed := Color.WHITE.lerp(metal, minf(1.0, 0.32 + 0.068 * level))
 	return Color(tint.r * mixed.r, tint.g * mixed.g, tint.b * mixed.b, tint.a)
+
+
+## Los niveles con los de las piernas puestos en la capa que los dibuja
+## (LOOKS_LIKE); sin aspectos de piernas, los mismos.
+static func seen(levels: Dictionary) -> Dictionary:
+	var out := levels
+	for id: String in LOOKS_LIKE:
+		if levels.has(id):
+			if out == levels:
+				out = levels.duplicate()
+			var shown: String = LOOKS_LIKE[id]
+			out[shown] = maxi(int(out.get(shown, 0)), int(levels[id]))
+	return out
+
+
+## Lo que brilla alrededor de una pieza sin su dibujo (las piernas que dobla
+## el esqueleto, OBS-045): las chispas frias o calientes que suben.
+static func draw_motes(
+	canvas: CanvasItem, box: Rect2, levels: Dictionary, tint: Color, time: float
+) -> void:
+	levels = seen(levels)
+	_motes(canvas, box, _level(levels, "refrigeracion"), COLD, tint, time, -1.0)
+	_motes(canvas, box, _level(levels, "disipacion"), HOT, tint, time, 1.0)
+	var flow := _level(levels, "eficiencia")
+	_motes(canvas, box, flow, ENERGY, tint, time, 1.0)
 
 
 static func _level(levels: Dictionary, id: String) -> int:

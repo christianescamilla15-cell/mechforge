@@ -41,15 +41,37 @@ func test_los_datos_cargan_sin_errores() -> void:
 	assert_eq(_aspects.max_level, 10)
 
 
-## Cada arma y cada torso del juego tienen al menos cinco aspectos.
+## Cada arma y cada torso del juego tienen al menos cinco aspectos; las
+## piernas, que tienen menos que mejorar, cuatro o cinco (OBS-045).
 func test_cada_arma_y_torso_del_juego_tiene_cinco_o_mas() -> void:
 	var counted := 0
 	for def: ItemDef in _catalog.items.values():
 		if not PieceAspects.has_aspects(def):
 			continue
 		counted += 1
-		assert_gte(_aspects.for_item(def).size(), 5, def.id)
-	assert_gt(counted, 90, "todas las armas y los torsos")
+		var least := 4 if def.type == ItemDef.Type.LEGS else 5
+		assert_gte(_aspects.for_item(def).size(), least, def.id)
+	assert_gt(counted, 96, "todas las armas, los torsos y las piernas")
+
+
+## Las piernas (OBS-045): grosor, ligereza, pisada y grebas, y las de calor o
+## energia, sus brasas o su arco. Se ven con las capas de los suyos.
+func test_las_piernas_tienen_sus_aspectos() -> void:
+	var zancos := _catalog.get_item("piernas_zancos")
+	assert_eq(_aspects.ids_for(zancos), ["grosor", "ligereza", "pisada", "grebas"] as Array[String])
+	assert_has(_aspects.ids_for(_catalog.get_item("piernas_pisabrasas")), "brasas")
+	assert_has(_aspects.ids_for(_catalog.get_item("piernas_zancas_arco")), "arco")
+	assert_does_not_have(_aspects.ids_for(_catalog.get_item("piernas_orugas")), "brasas")
+	var legs := Fx.legs({"health": 400, "weight": 100, "dmg_min": 100, "dmg_max": 100})
+	var shaped := _aspects.apply(legs, {"grebas": 10, "pisada": 5, "grosor": 10})
+	assert_eq([shaped.res_physical, shaped.res_heat, shaped.res_energy], [10, 10, 10])
+	assert_eq(shaped.dmg_max, 120)
+	assert_eq(shaped.health, 520)
+	var build := Fx.build([_gun()], {"legs": legs})
+	_aspects.apply_build(build, {legs.progress_id(): {"grebas": 2}})
+	assert_eq(build.legs.res_heat, 2, "el robot del jugador las lleva")
+	assert_eq(AspectLook.seen({"grebas": 3, "brasas": 2})["aleacion"], 3)
+	assert_eq(AspectLook.seen({"brasas": 2})["disipacion"], 2)
 
 
 func test_el_precio_crece_por_1_8() -> void:
@@ -145,7 +167,10 @@ func test_la_etiqueta_de_los_aspectos() -> void:
 	var profile := _rich()
 	var gun := _gun()
 	assert_eq(AspectBrief.key_label(_aspects, profile, gun), "Aspectos: 0/60 ›")
-	assert_eq(AspectBrief.key_label(_aspects, profile, Fx.legs()), "", "las piernas no tienen")
+	# Desde el 2026-12-04 (OBS-045) las piernas tambien: las de prueba, sin
+	# vida, la ligereza y la pisada.
+	assert_eq(AspectBrief.key_label(_aspects, profile, Fx.legs()), "Aspectos: 0/20 ›")
+	assert_eq(AspectBrief.key_label(_aspects, profile, Fx.item(ItemDef.Type.MODULE)), "")
 	assert_eq(_aspects.raise(profile, gun, "potencia"), "")
 	var state := AspectBrief.state(_aspects, profile, gun)
 	assert_eq(state["kind"], "aspects")

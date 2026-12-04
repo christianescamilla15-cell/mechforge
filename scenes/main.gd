@@ -966,8 +966,8 @@ func _resume_arena() -> void:
 
 
 ## Herramienta de prueba en vivo (LiveTest), solo con --autoplay o --menu-shot.
-func _live_test() -> LiveHangarTest:
-	var live := LiveHangarTest.new()
+func _live_test() -> LiveGearTest:
+	var live := LiveGearTest.new()
 	live.main = self
 	add_child(live)
 	return live

@@ -785,6 +785,10 @@ func _draw_legs(tint: Color) -> float:
 	var texture := _sprites.legs_texture(build.paint_of("legs"))
 	if _rig == null or texture == null:
 		return _draw_rigid_legs(tint)
+	# Sus aspectos (OBS-045): el esqueleto dobla el dibujo, asi que lleva el
+	# tono de su metal y, alrededor, sus chispas (AspectLook).
+	var levels: Dictionary = build.legs.aspects if build.legs != null else {}
+	tint = AspectLook.metal_tint(tint, levels)
 	var origin := _sprites.legs_origin()
 	var unit := MechSprites.UNIT_SCALE
 	var near := _leg_pose(0.0)
@@ -802,11 +806,15 @@ func _draw_legs(tint: Color) -> float:
 	var far_tint := Color(tint.r * far_dim, tint.g * far_dim, tint.b * far_dim, tint.a)
 	var shift := Vector2(0.0, lift)
 	if _layer("far_leg"):
-		_draw_jets(origin + FAR_LEG_OFFSET + shift, unit, far, 0.7)
+		var far_sole := _rig.sole_point(origin + FAR_LEG_OFFSET + shift, unit, far)
+		LegJets.draw(self, far_sole, _locomotion == "hover", _thrust, _time, 0.7)
 		_rig.draw(self, texture, origin + FAR_LEG_OFFSET + shift, unit, far, far_tint)
 	if _layer("near_leg"):
-		_draw_jets(origin + shift, unit, near, 1.0)
+		var sole := _rig.sole_point(origin + shift, unit, near)
+		LegJets.draw(self, sole, _locomotion == "hover", _thrust, _time, 1.0)
 		_rig.draw(self, texture, origin + shift, unit, near, tint)
+		var box := _sprites.piece_rect(_sprites.legs_set, "legs", shift)
+		AspectLook.draw_motes(self, box, levels, tint, _time)
 	return lift
 
 
@@ -819,13 +827,14 @@ func _draw_rigid_legs(tint: Color) -> float:
 		var glow := HOVER_GLOW
 		for i in 3 if _layer("body") else 0:
 			glow.a = 0.24 - 0.06 * i
-			_ellipse(Vector2(0.0, -2.0), Vector2(70.0 + 16.0 * i, 8.0 + 3.0 * i), glow)
+			LegJets.ellipse(self, Vector2(0.0, -2.0), Vector2(70.0 + 16.0 * i, 8.0 + 3.0 * i), glow)
 	elif _locomotion == "roll" and _walking:
 		lift = sin(_time * 47.0) * 0.9
 	if _layer("body"):
-		_sprites.draw_piece(
-			self, _sprites.legs_set, "legs", build.paint_of("legs"), tint, Vector2(0.0, lift)
-		)
+		# Con las capas de sus aspectos (OBS-045), como el torso.
+		var at := Vector2(0.0, lift)
+		var paint := build.paint_of("legs")
+		_sprites.draw_dressed(self, _sprites.legs_set, "legs", paint, tint, at, build.legs, _time)
 	return lift
 
 
@@ -852,50 +861,6 @@ func _leg_pose(phase: float) -> Vector3:
 	shin += 0.9 * _crouch + 0.15 * _brace
 	# El pie queda plano respecto al suelo.
 	return Vector3(thigh, shin, -(thigh + shin) * 0.9)
-
-
-## Llamas de los propulsores bajo un pie, o el brillo de levitar.
-func _draw_jets(origin: Vector2, unit: float, pose: Vector3, strength: float) -> void:
-	var sole := _rig.sole_point(origin, unit, pose)
-	if _locomotion == "hover":
-		var glow := HOVER_GLOW
-		for i in 3:
-			glow.a = (0.22 - 0.06 * i) * strength
-			var radius := Vector2(30.0 + 10.0 * i, 6.0 + 2.0 * i)
-			_ellipse(sole + Vector2(0.0, HOVER_HEIGHT * 0.6), radius, glow)
-	if _thrust <= 0.01:
-		return
-	var flicker := 0.8 + 0.2 * sin(_time * 53.0 + strength * 7.0)
-	var length := 46.0 * _thrust * flicker * strength
-	var width := 10.0 * strength
-	var edge := FLAME_EDGE
-	edge.a = 0.85 * _thrust
-	draw_colored_polygon(
-		PackedVector2Array(
-			[sole + Vector2(-width, -4.0), sole + Vector2(width, -4.0), sole + Vector2(0.0, length)]
-		),
-		edge
-	)
-	var core := FLAME_CORE
-	core.a = _thrust
-	draw_colored_polygon(
-		PackedVector2Array(
-			[
-				sole + Vector2(-width * 0.45, -4.0),
-				sole + Vector2(width * 0.45, -4.0),
-				sole + Vector2(0.0, length * 0.55)
-			]
-		),
-		core
-	)
-
-
-func _ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for i in 20:
-		var angle := TAU * i / 20.0
-		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
-	draw_colored_polygon(points, color)
 
 
 func _draw() -> void:

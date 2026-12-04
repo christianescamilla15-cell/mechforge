@@ -169,3 +169,23 @@ func test_las_tuyas_duran_la_oleada() -> void:
 	profile.exterminio_field.append({"id": "plates", "slot": ""})
 	campaign.finish_fight(profile, shop, "exterminio", false)
 	assert_eq(profile.exterminio_field.size(), 0, "al perder")
+
+
+## Los aspectos de sus piernas (OBS-045) copian los de las tuyas, no los de
+## tus armas: sin aspectos en tus piernas, las suyas tampoco los llevan.
+func test_sus_piernas_copian_las_tuyas() -> void:
+	var player := _player()
+	var kit := _gear.kit(player, 1.0, 0)
+	assert_eq(int(kit["aspects"]), 10)
+	assert_eq(int(kit["leg_aspects"]), 0, "tus piernas, sin aspectos")
+	var rival := _rival()
+	_gear.dress(rival, kit)
+	assert_eq(rival.legs.aspects, {}, "las suyas tampoco")
+	assert_false(rival.torso.aspects.is_empty(), "su torso, si")
+	player.aspects[rival.legs.progress_id()] = {"grosor": 6, "pisada": 4}
+	kit = _gear.kit(player, 1.0, 0)
+	assert_eq(int(kit["leg_aspects"]), 5)
+	assert_eq(int(kit["aspects"]), 10, "la de las armas no baja por las piernas")
+	rival = _rival()
+	_gear.dress(rival, kit)
+	assert_eq(int(rival.legs.aspects.get("grosor", 0)), 5)

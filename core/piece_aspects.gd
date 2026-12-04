@@ -3,18 +3,23 @@ extends RefCounted
 ## Aspectos de cada pieza (OBS-051, del usuario: "personalizacion de cada uno
 ## de acuerdo a las mejoras o partes de la armadura que desees desarrollar";
 ## "al menos 5 aspectos del arma o armadura"; "hasta 10 niveles... cuesta cada
-## vez mas"; "la potencia de disparo"). Cada arma (brazo, hombro, pecho) y
-## cada torso del jugador sube cada aspecto por separado, con celdas, y cada
-## nivel cambia sus numeros y su dibujo (AspectLook). Datos en
-## data/aspects.json; los niveles, en PlayerProfile.aspects.
+## vez mas"; "la potencia de disparo"). Cada arma (brazo, hombro, pecho),
+## cada torso y, desde el 2026-12-04 (OBS-045), cada par de piernas del
+## jugador sube cada aspecto por separado, con celdas, y cada nivel cambia sus
+## numeros y su dibujo (AspectLook). Datos en data/aspects.json; los niveles,
+## en PlayerProfile.aspects.
 
 const WEAPON_TYPES: Array[ItemDef.Type] = [ItemDef.Type.SIDE, ItemDef.Type.TOP, ItemDef.Type.CHEST]
 const ARMOR_TYPES: Array[ItemDef.Type] = [ItemDef.Type.TORSO]
+const LEGS_TYPES: Array[ItemDef.Type] = [ItemDef.Type.LEGS]
+## A que piezas va un aspecto ("for"): una de estas o una lista.
+const KINDS: Array[String] = ["weapon", "armor", "legs"]
 
 var max_level: int = 10
 var first_cost: int = 5000
 var growth: float = 1.8
-## {"id", "name", "melee_name", "for", "needs", "scale", "add", "spread"}.
+## {"id", "name", "melee_name", "for" (lista de KINDS), "needs", "scale",
+## "add", "spread"}.
 var aspects: Array[Dictionary] = []
 var errors: Array[String] = []
 
@@ -30,14 +35,19 @@ static func load_file(path: String) -> PieceAspects:
 	out.growth = float(parsed.get("growth", out.growth))
 	var probe := ItemDef.new()
 	for raw: Variant in parsed.get("aspects", []):
-		if not raw is Dictionary or not raw.has("id") or not raw.get("for") in ["weapon", "armor"]:
+		var kinds: Array[String] = []
+		var given: Variant = raw.get("for") if raw is Dictionary else null
+		for kind: Variant in given if given is Array else [given]:
+			if str(kind) in KINDS:
+				kinds.append(str(kind))
+		if not raw is Dictionary or not raw.has("id") or kinds.is_empty():
 			out.errors.append("aspecto mal formado: %s" % [raw])
 			continue
 		var aspect := {
 			"id": str(raw["id"]),
 			"name": str(raw.get("name", raw["id"])),
 			"melee_name": str(raw.get("melee_name", raw.get("name", raw["id"]))),
-			"for": str(raw["for"]),
+			"for": kinds,
 			"needs": str(raw.get("needs", "")),
 			"scale": raw.get("scale", {}),
 			"add": raw.get("add", {}),
@@ -52,9 +62,21 @@ static func load_file(path: String) -> PieceAspects:
 	return out
 
 
-## Si la pieza tiene aspectos: las armas de brazo, hombro y pecho y el torso.
+## Si la pieza tiene aspectos: las armas de brazo, hombro y pecho, el torso y
+## las piernas.
 static func has_aspects(def: ItemDef) -> bool:
-	return def != null and (def.type in WEAPON_TYPES or def.type in ARMOR_TYPES)
+	return def != null and kind_of(def) != ""
+
+
+## A que tipo de aspectos va una pieza: "weapon", "armor", "legs" o "".
+static func kind_of(def: ItemDef) -> String:
+	if def == null:
+		return ""
+	if def.type in WEAPON_TYPES:
+		return "weapon"
+	if def.type in ARMOR_TYPES:
+		return "armor"
+	return "legs" if def.type in LEGS_TYPES else ""
 
 
 ## Los aspectos que le sirven a esa pieza, en orden.
@@ -62,9 +84,9 @@ func for_item(def: ItemDef) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not has_aspects(def):
 		return out
-	var kind := "weapon" if def.type in WEAPON_TYPES else "armor"
+	var kind := kind_of(def)
 	for aspect in aspects:
-		if aspect["for"] == kind and _has_need(def, str(aspect["needs"])):
+		if kind in aspect["for"] and _has_need(def, str(aspect["needs"])):
 			out.append(aspect)
 	return out
 
@@ -159,13 +181,14 @@ func apply(def: ItemDef, levels: Dictionary) -> ItemDef:
 
 
 ## Pone sus aspectos a las piezas de un robot del jugador (las armas de
-## brazo, hombro y pecho y el torso).
+## brazo, hombro y pecho, el torso y las piernas).
 func apply_build(build: MechBuild, by_piece: Dictionary) -> void:
 	if by_piece.is_empty():
 		return
 	var shape := func(def: ItemDef) -> ItemDef:
 		return apply(def, by_piece.get(def.progress_id(), {})) if def != null else null
 	build.torso = shape.call(build.torso)
+	build.legs = shape.call(build.legs)
 	build.chest = shape.call(build.chest)
 	for key: String in ["sides", "tops"]:
 		var list: Array[ItemDef] = []

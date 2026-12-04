@@ -64,7 +64,8 @@ func share_for_wave(wave: int) -> float:
 
 
 ## Lo que lleva el rival con esa parte de las mejoras del jugador:
-## {"armory": {linea: nivel}, "aspects": nivel, "prototypes": {id: rango},
+## {"armory": {linea: nivel}, "aspects": nivel, "leg_aspects": nivel (el de
+## sus piernas, OBS-045), "prototypes": {id: rango},
 ## "arena": rango, "tree": [nodos], "skills": [habilidades]}. `zone_armory`:
 ## la armeria del Orden de la zona, que lleva siempre; `training`: los puntos
 ## de entrenamiento que ya trae su combate (se queda con lo que mas sea).
@@ -73,14 +74,17 @@ func kit(player: PlayerProfile, share: float, zone_armory: int, training: int = 
 	for track in shop.track_ids():
 		var mine := int(player.shop_levels.get(track, 0))
 		armory[track] = clampi(maxi(zone_armory, roundi(mine * share)), 0, shop.max_level())
-	# Aspectos: la media de los suyos, en todas sus piezas.
-	var total := 0
-	var count := 0
-	for levels: Variant in player.aspects.values():
-		for level: Variant in (levels as Dictionary).values():
-			total += int(level)
-			count += 1
-	var aspect_level := roundi(float(total) / maxf(1.0, count) * share)
+	# Aspectos: la media de los suyos en sus armas y su torso y, aparte, la de
+	# sus piernas (OBS-045): sin aspectos en las tuyas, las suyas tampoco.
+	var sums := {"body": [0, 0], "legs": [0, 0]}
+	for id: String in player.aspects:
+		var def := catalog.get_item(id) if catalog != null else null
+		var group: Array = sums["legs" if def != null and def.type == ItemDef.Type.LEGS else "body"]
+		for level: Variant in (player.aspects[id] as Dictionary).values():
+			group[0] += int(level)
+			group[1] += 1
+	var aspect_level := roundi(float(sums["body"][0]) / maxf(1.0, sums["body"][1]) * share)
+	var leg_level := roundi(float(sums["legs"][0]) / maxf(1.0, sums["legs"][1]) * share)
 	# Prototipos: el rango mas alto que tiene de cada uno.
 	var protos := {}
 	for mounted: Variant in player.prototypes.values():
@@ -103,6 +107,7 @@ func kit(player: PlayerProfile, share: float, zone_armory: int, training: int = 
 		"share": share,
 		"armory": armory,
 		"aspects": aspect_level,
+		"leg_aspects": leg_level,
 		"prototypes": protos,
 		"arena": roundi(arena * share),
 		"tree": learned,
@@ -136,6 +141,7 @@ func dress(build: MechBuild, rival_kit: Dictionary, kits: Dictionary = {}) -> vo
 	var temp := PlayerProfile.new()
 	var protos: Dictionary = rival_kit.get("prototypes", {})
 	var level := int(rival_kit.get("aspects", 0))
+	var leg_level := int(rival_kit.get("leg_aspects", 0))
 	var by_piece := {}
 	for def: ItemDef in build.sides + build.tops + [build.chest, build.torso, build.legs]:
 		if def == null:
@@ -147,10 +153,11 @@ func dress(build: MechBuild, rival_kit: Dictionary, kits: Dictionary = {}) -> vo
 				mounted[id] = int(protos[id])
 		if not mounted.is_empty():
 			temp.prototypes[def.progress_id()] = mounted
-		if level > 0 and piece != "legs":
+		var depth := leg_level if def == build.legs else level
+		if depth > 0:
 			var levels := {}
 			for aspect in aspects.ids_for(def):
-				levels[aspect] = level
+				levels[aspect] = depth
 			if not levels.is_empty():
 				by_piece[def.progress_id()] = levels
 	prototypes.apply(build, temp)
