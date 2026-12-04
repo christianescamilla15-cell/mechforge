@@ -48,7 +48,7 @@ static func gun(props: Dictionary = {}) -> ItemDef:
 	return item(ItemDef.Type.SIDE, base)
 
 
-## opts: torso, legs, tops, drone, modules, charge, teleport, hook.
+## opts: torso, legs, tops, drone, modules, charge, teleport, hook, shield.
 static func build(sides: Array = [], opts: Dictionary = {}) -> MechBuild:
 	var b := MechBuild.new()
 	b.torso = opts.get("torso", torso())
@@ -62,6 +62,7 @@ static func build(sides: Array = [], opts: Dictionary = {}) -> MechBuild:
 	b.charge = opts.get("charge")
 	b.teleport = opts.get("teleport")
 	b.hook = opts.get("hook")
+	b.shield = opts.get("shield")
 	return b
 
 

@@ -43,6 +43,10 @@
     "ASSIST": [
       0,
       0
+    ],
+    "SHIELD": [
+      15,
+      60
     ]
   },
   "min_per_element": {
@@ -58,7 +62,8 @@
     "CHARGE": 1,
     "TELEPORT": 1,
     "HOOK": 1,
-    "ASSIST": 4
+    "ASSIST": 4,
+    "SHIELD": 3
   },
   "legs_need_both_kinds": true
 }

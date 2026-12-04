@@ -43,6 +43,7 @@ const LIVE_SHOTS: Dictionary[String, String] = {
 	"misiones": "missions_test",
 	"piloto": "pilot_test",
 	"vuelve": "returning_test",
+	"escudo": "shield_test",
 }
 
 var _rules := RulesConfig.new()

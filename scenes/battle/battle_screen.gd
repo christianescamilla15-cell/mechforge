@@ -285,6 +285,8 @@ func _play_event(entry: Dictionary) -> void:
 				_arena.float_text(_state[target]["pos"], Txt.t("shield_hit"), COLOR_COOL)
 			RuleFx.hit_texts(_arena, entry, _state[target]["pos"])
 			var crit: bool = entry.get("crit", false)
+			if entry.has("guard"):
+				_break_guard(entry, target)
 			if damage > 0:
 				_arena.mechs[target].hit(step, shot_color)
 				_arena.impact(target, _impact_tier(def, damage, target), step)
@@ -597,6 +599,38 @@ func _float_answer(entry: Dictionary, actor: int, target: int, step: float) -> v
 		_arena.float_text(cell, Txt.t("fx_absorb", [int(entry["absorbed"])]), COLOR_COOL)
 
 
+## El escudo que se compra (OBS-022) para un golpe: lo que paro, en su
+## color, y la pared que tiembla; si se rompe, estalla.
+func _break_guard(entry: Dictionary, target: int) -> void:
+	Sfx.play("escudo")
+	var field := _guard_field(target)
+	var tint := field.color if field != null else COLOR_COOL
+	_arena.float_text(_state[target]["pos"], Txt.t("guard_hit", [int(entry["guard"])]), tint)
+	if field == null:
+		return
+	if entry.get("guard_broken", false):
+		field.burst()
+	else:
+		field.flash()
+
+
+## La pared del escudo que se compra de un robot (la crea la primera vez),
+## del color de su escudo; null si no lleva.
+func _guard_field(index: int) -> GuardField:
+	if int(_state[index].get("guard_max", 0)) <= 0:
+		return null
+	var view := _arena.mechs[index]
+	var field := view.get_node_or_null("Escudo") as GuardField
+	if field == null:
+		field = GuardField.new()
+		field.name = "Escudo"
+		var build := engine.mechs[index].build
+		field.color = ShotFx.ammo_color(build.paint_of("shield"))
+		view.add_child(field)
+	field.height = view.body_height() / maxf(absf(view.scale.y), 0.01)
+	return field
+
+
 ## El manto de plasma de un robot (lo crea la primera vez); null si no lleva.
 func _mantle(index: int) -> PlasmaMantle:
 	if int(_state[index].get("layer_max", 0)) <= 0:
@@ -627,6 +661,9 @@ func _show_state() -> void:
 		var mantle := _mantle(i)
 		if mantle != null:
 			mantle.share = layer
+		var field := _guard_field(i)
+		if field != null:
+			field.share = float(state.get("guard", 0)) / maxf(1.0, float(state["guard_max"]))
 		(
 			vitals
 			. append(
@@ -710,6 +747,8 @@ func _live_state(index: int) -> Dictionary:
 		"cooling": m.cooling,
 		"regen": m.energy_regen,
 		"res": m.res.duplicate(),
+		"guard": m.guard_left,
+		"guard_max": m.guard_max,
 	}
 
 

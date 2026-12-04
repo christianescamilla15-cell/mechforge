@@ -10,6 +10,8 @@ extends Control
 ##   suya, abajo;
 ## - el asistente (o el dron), en su muelle arriba a la izquierda;
 ## - las piezas especiales y los modulos, en la bandeja de herramientas;
+## - el escudo (OBS-022), de pie en su soporte, en el suelo junto a las
+##   piernas (vacio, el soporte sigue ahi para montarle uno);
 ## - entre el torso y las piernas, el esqueleto: la columna con el nucleo de
 ##   control en medio (las habilidades) y, a sus lados, los ocho sistemas
 ##   internos (las mejoras permanentes), cada uno con sus diez niveles.
@@ -47,6 +49,10 @@ const SYSTEM_SIDE := 0.095
 ## La bandeja de herramientas: especiales arriba y modulos debajo.
 const TRAY := Rect2(0.125, 0.62, 0.17, 0.15)
 const SPECIALS: Array[String] = ["hook", "charge", "teleport"]
+## El soporte del escudo: el centro de la pieza y su alto, como parte de la
+## vista.
+const SHIELD_SPOT := Vector2(0.675, 0.875)
+const SHIELD_SHARE := 0.14
 const REDRAW_SECONDS := 1.0 / 30.0
 
 ## Lo que ensena (WorkshopBrief.teardown): "build" (MechBuild con las piezas
@@ -138,6 +144,9 @@ func _layout() -> void:
 	var core := size.y * 0.04
 	var core_at := Vector2(size.x * 0.5, size.y * 0.555)
 	_rects["core"] = Rect2(core_at - Vector2(core, core), Vector2(core, core) * 2.0)
+	var guard := size.y * SHIELD_SHARE
+	var guard_at := Vector2(size.x * SHIELD_SPOT.x, size.y * SHIELD_SPOT.y)
+	_rects["slot:shield"] = Rect2(guard_at - Vector2(guard, guard) * 0.5, Vector2(guard, guard))
 	var tray := _tray_rect()
 	var cell := tray.size.x / 3.0
 	for i in SPECIALS.size():
@@ -239,6 +248,7 @@ func _draw() -> void:
 		_draw_cradle(slot)
 	_draw_dock()
 	_draw_tray()
+	_draw_shield_stand()
 	for slot: String in ["legs", "torso", "top0", "side1", "side0", "chest", "assist"]:
 		_draw_piece(slot)
 	_draw_systems()
@@ -328,6 +338,62 @@ func _draw_dock() -> void:
 	var glow := 0.35 + 0.2 * sin(_time * 2.3)
 	draw_circle(center, rect.size.x * 0.62, Color(LINE, 0.05 * glow))
 	draw_arc(center, rect.size.x * 0.62, 0.0, TAU, 40, Color(LINE, 0.3 * glow), 1.5)
+
+
+## El escudo (OBS-022) en su soporte: un pie con franjas, dos mordazas y,
+## encima, la pieza con el halo de su campo, que late. Sin escudo, el
+## soporte vacio con el contorno donde iria.
+func _draw_shield_stand() -> void:
+	var rect := rect_of("slot:shield")
+	if rect.size == Vector2.ZERO:
+		return
+	var floor_y := rect.end.y + 2.0
+	var base := Rect2(rect.position.x + rect.size.x * 0.12, floor_y, rect.size.x * 0.76, 9.0)
+	draw_rect(base, STEEL)
+	_hazard(Rect2(base.position, Vector2(base.size.x, 3.0)))
+	draw_rect(base, Color(0, 0, 0, 0.6), false, 1.5)
+	for side: float in [-1.0, 1.0]:
+		var x := rect.get_center().x + side * rect.size.x * 0.3
+		draw_line(Vector2(x, floor_y), Vector2(x, rect.end.y - rect.size.y * 0.22), STEEL, 4.0)
+		draw_line(
+			Vector2(x, rect.end.y - rect.size.y * 0.22),
+			Vector2(x - side * 7.0, rect.end.y - rect.size.y * 0.26),
+			STEEL_LIGHT,
+			3.0
+		)
+	var row: Dictionary = _slot_info.get("shield", {})
+	var item: ItemDef = row.get("item")
+	var key := "slot:shield"
+	if key == selected or key == hover:
+		_glow(rect, GOLD if key == selected else LINE)
+	if item == null:
+		# El contorno del escudo que iria, como un holograma que late.
+		var ghost := Color(LINE, 0.3 + 0.12 * sin(_time * 2.0))
+		var c := rect.get_center()
+		var w := rect.size.x * 0.32
+		var h := rect.size.y * 0.42
+		var outline := PackedVector2Array(
+			[
+				c + Vector2(-w, -h),
+				c + Vector2(w, -h),
+				c + Vector2(w, h * 0.1),
+				c + Vector2(0.0, h),
+				c + Vector2(-w, h * 0.1),
+				c + Vector2(-w, -h),
+			]
+		)
+		draw_polyline(outline, ghost, 1.5, true)
+		draw_line(c + Vector2(0.0, -h * 0.6), c + Vector2(0.0, h * 0.3), Color(ghost, 0.5), 1.0)
+		if str(row.get("locked", "")) != "":
+			_lock(rect.get_center(), rect.size.y * 0.12)
+		return
+	var glow := ShotFx.ammo_color(int(item.element))
+	var pulse := 0.5 + 0.5 * sin(_time * 2.4)
+	draw_circle(rect.get_center(), rect.size.x * 0.5, Color(glow, 0.04 + 0.04 * pulse))
+	draw_arc(
+		rect.get_center(), rect.size.x * 0.5, -1.2, 1.2, 24, Color(glow, 0.2 + 0.2 * pulse), 2.0
+	)
+	PartGlyph.draw(self, rect.grow(rect.size.x * 0.12), item)
 
 
 ## La bandeja de herramientas: especiales y modulos.

@@ -109,9 +109,9 @@ func item_ids(id: String) -> Array[String]:
 
 ## Las piezas de un mech recortadas a un equipo (el de un jugador que aun
 ## no ha armado el suyo entero, Campaign.loadout_of): {"sides", "tops",
-## "modules" y "specials" (cuantos lleva), "assist" y "chest" (si los lleva),
-## "shift" (por que arma lateral se empieza a contar, para que no salga
-## siempre la misma) y "forms" (formas de arma que se prefieren en los
+## "modules" y "specials" (cuantos lleva), "assist", "chest" y "shield" (si
+## los lleva), "shift" (por que arma lateral se empieza a contar, para que no
+## salga siempre la misma) y "forms" (formas de arma que se prefieren en los
 ## brazos: con `catalog`, salen antes las que el mech tenga de esas formas)}.
 ## El torso y las piernas van siempre.
 static func trim(items: Dictionary, loadout: Dictionary, catalog: Catalog = null) -> Dictionary:
@@ -146,6 +146,9 @@ static func trim(items: Dictionary, loadout: Dictionary, catalog: Catalog = null
 				out[key] = items[key]
 	if bool(loadout.get("chest", false)) and items.has("chest"):
 		out["chest"] = items["chest"]
+	# El escudo (OBS-022): solo si el jugador lleva el suyo.
+	if bool(loadout.get("shield", false)) and items.has("shield"):
+		out["shield"] = items["shield"]
 	return out
 
 
@@ -158,7 +161,7 @@ static func items_of(items: Dictionary) -> Array[String]:
 		for item: Variant in list:
 			if item != null and str(item) != "" and not str(item) in out:
 				out.append(str(item))
-	for key: String in ["assist", "chest", "charge", "teleport", "hook"]:
+	for key: String in ["assist", "chest", "charge", "teleport", "hook", "shield"]:
 		var item: Variant = items.get(key)
 		if item != null and str(item) != "" and not str(item) in out:
 			out.append(str(item))
@@ -186,6 +189,11 @@ func make(
 	var items: Dictionary = specs[id]["items"]
 	if not loadout.is_empty():
 		items = trim(items, loadout, catalog)
+	elif items.has("shield"):
+		# El escudo (OBS-022) solo lo lleva el rival que copia el tuyo (trim):
+		# sin equipo que copiar (combate libre, simuladores), sin escudo.
+		items = items.duplicate()
+		items.erase("shield")
 	var build := catalog.make_build(items, rules, tier, level, parts)
 	var chassis_id := chassis_of(id)
 	if chassis != null and chassis_id != "" and chassis.get_def(chassis_id) != null:

@@ -9,6 +9,10 @@ const SIDE_SLOTS := 2
 const TOP_SLOTS := 1
 ## Tres familias de tres (OBS-040): resistencia, ataque y sistemas.
 const MODULE_SLOTS := 9
+## Los huecos de una sola pieza (los demas son listas).
+const SINGLE_SLOTS: Array[String] = [
+	"torso", "legs", "assist", "drone", "drone_low", "chest", "charge", "teleport", "hook", "shield"
+]
 ## Dos modulos que dan la misma resistencia: se nombran los dos.
 const RESISTANCE_CLASH := "dos módulos dan la misma resistencia (%s y %s): solo va uno de cada tipo"
 
@@ -36,6 +40,9 @@ const RESISTANCE_CLASH := "dos módulos dan la misma resistencia (%s y %s): solo
 @export var charge: ItemDef
 @export var teleport: ItemDef
 @export var hook: ItemDef
+## El escudo que se compra (OBS-022): para casi todo el primer golpe que
+## recibe en cada combate (ItemDef.guard).
+@export var shield: ItemDef
 ## Pintura de sus piezas (decision del usuario, 2026-11-20, OBS-010: "elegir
 ## un color, ya sea blanco, rojo, azul, de acuerdo al color del robot"): hueco
 ## -> elemento (ItemDef.Element) con cuyo color se dibuja su pieza. Lo que no
@@ -55,10 +62,7 @@ func item_at(slot: String) -> ItemDef:
 			var list: Array[ItemDef] = get(prefix + "s")
 			var index := int(slot.trim_prefix(prefix))
 			return list[index] if index >= 0 and index < list.size() else null
-	if (
-		slot
-		in ["torso", "legs", "assist", "drone", "drone_low", "chest", "charge", "teleport", "hook"]
-	):
+	if slot in SINGLE_SLOTS:
 		return get(slot)
 	return null
 
@@ -77,7 +81,8 @@ func paint_of(slot: String) -> int:
 
 func all_items() -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
-	for item: ItemDef in [torso, legs, assist, drone, drone_low, chest, charge, teleport, hook]:
+	for slot in SINGLE_SLOTS:
+		var item: ItemDef = get(slot)
 		if item != null:
 			out.append(item)
 	for list: Array[ItemDef] in [sides, tops, modules]:

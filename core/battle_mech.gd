@@ -53,6 +53,12 @@ var barrier: int = 0
 ## Bastion (arbol de mejoras): el primer golpe que recibe en cada turno del
 ## rival pega menos. true hasta que lo recibe.
 var bastion_ready: bool = false
+## El escudo que se compra (OBS-022, ItemDef.guard): lo que aun puede parar
+## en el combate (0 = sin escudo o ya roto), lo que paraba entero y que parte
+## de cada golpe para (0 a 1).
+var guard_left: int = 0
+var guard_max: int = 0
+var guard_share: float = 0.0
 ## Usos que le quedan de las habilidades de combate: "shield", "repair" y
 ## "dark_matter".
 var kits: Dictionary = {}
@@ -116,6 +122,16 @@ func _init(p_build: MechBuild = null, rules: RulesConfig = null, p_position: int
 	_add_slot("charge", build.charge)
 	_add_slot("teleport", build.teleport)
 	_add_slot("hook", build.hook)
+	if build.shield != null and build.shield.guard > 0:
+		# Crece con su blindaje como su vida: lo que la armeria, las
+		# habilidades y los prototipos le suben a la vida de sus piezas.
+		var raw := 0
+		for item in build.all_items():
+			raw += item.health
+		var armor := float(max_health) / raw if raw > 0 else 1.0
+		guard_max = roundi(build.shield.guard * maxf(1.0, armor))
+		guard_left = guard_max
+		guard_share = clampf(build.shield.guard_share / 100.0, 0.0, 1.0)
 	if build.skills != null and build.skills.point_blank > 0:
 		# A quemarropa: sus armas de brazo y su rifle de hombro llegan desde
 		# la casilla de al lado.
@@ -160,6 +176,9 @@ func clone() -> BattleMech:
 	copy.layer_max = layer_max
 	copy.barrier = barrier
 	copy.bastion_ready = bastion_ready
+	copy.guard_left = guard_left
+	copy.guard_max = guard_max
+	copy.guard_share = guard_share
 	copy.kits = kits.duplicate()
 	copy.chest_fired = chest_fired
 	copy.disabled_slot = disabled_slot
@@ -181,7 +200,9 @@ func clone() -> BattleMech:
 ## energia, lo que le rompieron (topes, regeneracion, enfriamiento y
 ## resistencias), los kits y los usos de sus armas; y, del usuario (OBS-056),
 ## las bonificaciones que fue recogiendo, que se suman. El sitio y lo que
-## dura un turno, no.
+## dura un turno, no. El escudo que se compra (OBS-022) se levanta entero con
+## cada robot: cada uno trae el suyo, y si no el jugador tendria uno para
+## los tres (medido: la oleada 11 bajaba del 92 % al 67 % al montarlo).
 func carry_from(prev: BattleMech) -> void:
 	health = clampi(prev.health, 1, max_health)
 	layer = mini(prev.layer, layer_max)
@@ -285,6 +306,56 @@ func toughness() -> int:
 
 func max_toughness() -> int:
 	return max_health + layer_max
+
+
+## Si un golpe que le llegue ahora no puede ser critico: lo para entero un
+## escudo (de jefe o de energia) o casi entero el que se compra mientras
+## aguanta (OBS-022).
+func guards_hit() -> bool:
+	return shield_left > 0 or barrier > 0 or guard_left > 0
+
+
+## Lo que llega de un golpe de `damage`: el bastion (arbol de mejoras) para
+## parte del primero de cada turno del rival y, si es un ataque (`attack`),
+## el escudo que se compra (OBS-022) para casi todo, hasta lo que le queda.
+## No gasta nada: el motor gasta el escudo al golpear y answer_hit, el
+## bastion.
+func guarded(damage: int, attack: bool) -> int:
+	if damage > 0 and bastion_ready:
+		damage = maxi(1, roundi(damage * (1.0 - skill("bastion"))))
+	if damage > 0 and attack and guard_left > 0:
+		damage = maxi(1, damage - mini(guard_left, roundi(damage * guard_share)))
+	return damage
+
+
+## Lo que hacen sus especializaciones al recibir un golpe de `damage` de
+## `user` (arbol de mejoras, OBS-051): el bastion queda gastado, el reflejo
+## devuelve parte del dano, el contraataque otra parte si el golpe vino de
+## cerca, y la absorcion vuelve otra parte energia. Destruido ya no devuelve
+## nada. Devuelve lo que va al registro. Salio de BattleEngine.
+func answer_hit(user: BattleMech, damage: int) -> Dictionary:
+	var out := {}
+	if bastion_ready:
+		bastion_ready = false
+		out["bastion"] = true
+	if health <= 0:
+		return out
+	var reflected := roundi(damage * skill("reflect"))
+	var near := absi(user.position - position) <= 1
+	var countered := roundi(damage * skill("counter")) if near else 0
+	if reflected > 0:
+		out["reflected"] = reflected
+	if countered > 0:
+		out["countered"] = countered
+	if reflected + countered > 0:
+		user.hurt(reflected + countered)
+	if not free_energy():
+		var room := energy_cap - energy
+		var gained := mini(roundi(damage * skill("absorb")), room)
+		if gained > 0:
+			energy += gained
+			out["absorbed"] = gained
+	return out
 
 
 func shield_hits() -> int:
@@ -395,6 +466,8 @@ func snapshot() -> Dictionary:
 		"health": health,
 		"layer": layer,
 		"layer_max": layer_max,
+		"guard": guard_left,
+		"guard_max": guard_max,
 		"heat": heat,
 		"energy": energy,
 		"heat_cap": heat_cap,

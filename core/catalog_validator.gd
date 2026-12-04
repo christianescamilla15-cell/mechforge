@@ -72,6 +72,7 @@ static func validate(
 		_check_range(def, rules, problems)
 		_check_type(def, problems)
 		_check_module_fields(def, problems)
+		_check_guard_fields(def, problems)
 		_check_element(def, problems)
 		for i in range(before, problems.size()):
 			problems[i] = "%s: %s" % [def.id, problems[i]]
@@ -185,10 +186,23 @@ static func _check_type(def: ItemDef, problems: Array[String]) -> void:
 			if (def.dmg_bonus > 0) != (def.boost != ""):
 				problems.append("el dano de mas de un modulo debe decir a que armas va")
 			_forbid(def, ATTACK_STATS + ["walk", "jump"], problems)
+		ItemDef.Type.SHIELD:
+			# El escudo que se compra (OBS-022): para parte del primer golpe.
+			if def.guard <= 0:
+				problems.append("un escudo debe parar algo ('guard')")
+			if def.guard_share <= 0 or def.guard_share > 100:
+				problems.append("guard_share de un escudo va de 1 a 100 (por ciento)")
+			_forbid(def, BODY_STATS + ATTACK_STATS + ["walk", "jump", "crit"], problems)
 		_:
 			if def.uses < 1:
 				problems.append("un especial debe tener usos limitados")
 			_forbid(def, BODY_STATS + ["walk", "jump", "range_min", "range_max"], problems)
+
+
+## Lo que para un escudo: solo los escudos (OBS-022).
+static func _check_guard_fields(def: ItemDef, problems: Array[String]) -> void:
+	if def.type != ItemDef.Type.SHIELD and (def.guard > 0 or def.guard_share > 0):
+		problems.append("'guard' y 'guard_share' son solo de los escudos")
 
 
 ## Familia, armas y dano de mas: solo los modulos.

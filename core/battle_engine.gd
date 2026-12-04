@@ -570,6 +570,8 @@ func _use(
 	if def.deals_damage():
 		roll = fixed_roll if fixed_roll >= 0.0 else _rng.randf()
 	var shielded := def.deals_damage() and (target.shield_left > 0 or target.barrier > 0)
+	# El escudo que se compra (OBS-022): para casi todo mientras aguanta.
+	var guarded := def.deals_damage() and not shielded and target.guard_left > 0
 	var crit := 0.0
 	var chance := crit_chance(def, target, user)
 	if chance > 0.0:
@@ -584,6 +586,13 @@ func _use(
 			target.shield_left -= 1
 		else:
 			target.barrier -= 1
+	# Lo que paro es el mismo golpe sin el, menos lo que llega; se le gasta.
+	var stopped := 0
+	if guarded:
+		var left := target.guard_left
+		target.guard_left = 0
+		stopped = hit_damage(def, user, target, roll, crit, key) - damage
+		target.guard_left = maxi(0, left - stopped)
 	if key == "chest":
 		user.chest_fired = true
 
@@ -615,13 +624,13 @@ func _use(
 			rule.on_hit(self, user, target, key, damage, data)
 	_note_layer(data, target, soaked)
 	if damage > 0:
-		data.merge(_answer_hit(user, target, damage))
+		data.merge(target.answer_hit(user, damage))
 	if damage > 0 and not def.proto_effects.is_empty():
 		PrototypeLibrary.on_hit(user, def, damage, data)
 	if crit >= 1.0:
 		data.merge(_apply_crit(def, target))
 	# Un escudo que para el golpe tambien para su impacto.
-	var knock := 0 if shielded else impact_push(def, target)
+	var knock := 0 if shielded or guarded else impact_push(def, target)
 	if knock > 0:
 		data["knock"] = knock
 	if move:
@@ -629,18 +638,21 @@ func _use(
 	_spend_use(slot)
 	if shielded:
 		data["shielded"] = true
+	if guarded:
+		data["guard"] = stopped
+		data["guard_broken"] = target.guard_left == 0
 	_log(event, data)
 
 
 ## Probabilidad de que un golpe de esa arma sea critico (GDD 2.9): la del
 ## arma, por su poder frente al blindaje del rival, menos lo que paran su
 ## armadura gruesa (resistencia frente al dano del arma) y su escudo. 0 si
-## los criticos estan apagados o un escudo para el golpe.
+## los criticos estan apagados o un escudo para el golpe (o casi, OBS-022).
 ## Con el percutor del especialista (GDD 8.6) se suma la suya, aunque los
 ## criticos esten apagados o el arma no tenga.
 ## `user`: quien golpea, con el critico de mas de su arbol de mejoras.
 func crit_chance(def: ItemDef, target: BattleMech, user: BattleMech = null) -> float:
-	if not def.deals_damage() or target.shield_left > 0 or target.barrier > 0:
+	if not def.deals_damage() or target.guards_hit():
 		return 0.0
 	var extra := float(def.proto_effects.get("crit", 0.0))
 	if user != null:
@@ -747,10 +759,8 @@ func hit_damage(
 	# Rotura de energia: lo que el arma drena de mas se vuelve dano.
 	if not target.free_energy():
 		damage += maxi(0, _energy_hit(def, attacker, crit) - target.energy)
-	# Bastion del rival (arbol de mejoras): para parte del primer golpe.
-	if damage > 0 and target.bastion_ready:
-		damage = maxi(1, roundi(damage * (1.0 - target.skill("bastion"))))
-	return damage
+	# El bastion (arbol de mejoras) y el escudo que se compra (OBS-022).
+	return target.guarded(damage, def.deals_damage())
 
 
 ## Energia que le quita al rival un golpe de esa arma: con critico, mas, y
@@ -763,36 +773,6 @@ func _energy_hit(def: ItemDef, user: BattleMech, crit: float) -> int:
 ## ignicion del arbol de mejoras de quien dispara, mas aun.
 func _heat_hit(def: ItemDef, user: BattleMech, crit: float) -> int:
 	return roundi(def.heat_dmg * _crit_factor(crit) * (1.0 + user.skill("ignition")))
-
-
-## Lo que hacen las especializaciones de quien recibe un golpe (arbol de
-## mejoras, OBS-051): el bastion queda gastado, el reflejo devuelve parte del
-## dano, el contraataque otra parte si el golpe vino de cerca, y la absorcion
-## vuelve otra parte energia. Un robot destruido ya no devuelve nada.
-## Devuelve lo que va al registro.
-func _answer_hit(user: BattleMech, target: BattleMech, damage: int) -> Dictionary:
-	var out := {}
-	if target.bastion_ready:
-		target.bastion_ready = false
-		out["bastion"] = true
-	if target.health <= 0:
-		return out
-	var reflected := roundi(damage * target.skill("reflect"))
-	var near := absi(user.position - target.position) <= 1
-	var countered := roundi(damage * target.skill("counter")) if near else 0
-	if reflected > 0:
-		out["reflected"] = reflected
-	if countered > 0:
-		out["countered"] = countered
-	if reflected + countered > 0:
-		user.hurt(reflected + countered)
-	if not target.free_energy():
-		var room := target.energy_cap - target.energy
-		var gained := mini(roundi(damage * target.skill("absorb")), room)
-		if gained > 0:
-			target.energy += gained
-			out["absorbed"] = gained
-	return out
 
 
 ## Cuanto multiplica un critico: 1 sin critico, el multiplicador entero con

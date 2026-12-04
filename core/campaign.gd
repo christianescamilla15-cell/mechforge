@@ -632,7 +632,8 @@ func resume_arena(profile: PlayerProfile) -> Dictionary:
 ## El equipo con el que sale a pelear un mech, para medirle el rival de la
 ## arena (BuildLibrary.trim): cuantas armas laterales y superiores, modulos y
 ## especiales lleva, de que formas son sus armas de brazo (el rival saca las
-## suyas de esas formas, si las tiene) y si lleva asistente y arma de pecho.
+## suyas de esas formas, si las tiene) y si lleva asistente, arma de pecho y
+## escudo (OBS-022).
 static func loadout_of(build: MechBuild) -> Dictionary:
 	var forms: Array[String] = []
 	for item in build.sides:
@@ -652,6 +653,7 @@ static func loadout_of(build: MechBuild) -> Dictionary:
 		"specials": count.call([build.charge, build.hook, build.teleport]),
 		"assist": build.drone != null or build.drone_low != null,
 		"chest": build.chest != null,
+		"shield": build.shield != null,
 	}
 
 

@@ -5,8 +5,9 @@ extends Resource
 ## sin usos = ilimitado.
 
 ## CHEST: arma de pecho, aparte de las 6 laterales y superiores (decision del
-## usuario, 2026-11-17).
-enum Type { TORSO, LEGS, SIDE, TOP, DRONE, MODULE, CHARGE, TELEPORT, HOOK, CHEST, ASSIST }
+## usuario, 2026-11-17). SHIELD: el escudo que se compra (OBS-022), al final
+## para no mover los numeros de los demas.
+enum Type { TORSO, LEGS, SIDE, TOP, DRONE, MODULE, CHARGE, TELEPORT, HOOK, CHEST, ASSIST, SHIELD }
 enum Element { PHYSICAL, HEAT, ENERGY, COMBINED }
 enum Tier { COMMON, RARE, EPIC, LEGENDARY, MYTHIC, DIVINE }
 
@@ -53,6 +54,7 @@ const SCALED_STATS: Array[String] = [
 	"backfire",
 	"heat_cost",
 	"energy_cost",
+	"guard",
 ]
 ## Estadisticas que no cambian nunca.
 const FIXED_STATS: Array[String] = [
@@ -68,6 +70,7 @@ const FIXED_STATS: Array[String] = [
 	"retreat",
 	"uses",
 	"crit",
+	"guard_share",
 ]
 ## Lo que hace un golpe critico ademas de pegar mas (GDD 2.9), segun el tipo
 ## de arma: "pierce" (balas) atraviesa la resistencia; "immobilize" (canon)
@@ -162,6 +165,16 @@ const BOOSTS: Array[String] = ["arms", "shoulder", "special", "all"]
 @export var recoil: int = 0
 @export var advance: int = 0
 @export var retreat: int = 0
+
+@export_group("Escudo")
+## El escudo que se compra (OBS-022, del usuario: "el escudo justamente te da
+## una proteccion muy casi completa al primer ataque"): de cada golpe que
+## recibe el robot para `guard_share` por ciento, hasta haber parado `guard`
+## puntos de dano en el combate, mas o menos un golpe fuerte de su clase
+## (crece con la clase y el nivel, como el dano de las armas, y en combate
+## con el blindaje del robot, como su vida). Luego se rompe.
+@export var guard: int = 0
+@export var guard_share: int = 0
 
 @export_group("Costos")
 @export var uses: int = 0

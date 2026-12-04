@@ -313,10 +313,13 @@ func rival(entry: Dictionary, zone_tier: int) -> Dictionary:
 		known.append(Txt.t("mission_kit_repair"))
 	if not known.is_empty():
 		traits.append(Txt.t("mission_rival_kits", [" y ".join(known)]))
-	var manner := " · ".join(traits)
 	var build := library.make(
 		id, catalog, rules, tier as ItemDef.Tier, level, chassis, {}, entry.get("loadout", {})
 	)
+	# Su escudo (OBS-022): en la arena, solo si llevas el tuyo.
+	if build.shield != null:
+		traits.append(Txt.t("mission_rival_guard", [build.shield.display_name]))
+	var manner := " · ".join(traits)
 	# Con su cuerpo propio, si su combate se lo da (OBS-011).
 	build.body = Campaign.body_of(entry)
 	return {

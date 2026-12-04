@@ -71,7 +71,7 @@ func by_type(type: ItemDef.Type) -> Array[ItemDef]:
 
 ## Arma un mech a partir de ids, con todas sus piezas al mismo tier y nivel.
 ## spec: {"torso", "legs", "sides": [], "tops": [], "drone", "modules": [],
-## "charge", "teleport", "hook" y, si se pinto, "paint": {hueco: color}
+## "charge", "teleport", "hook", "shield" y, si se pinto, "paint": {hueco: color}
 ## (Garage.PAINTS)}. Los ids desconocidos se anotan en errors.
 ## Arma un mech con todas sus piezas en esa clase y nivel. `parts` puede dar
 ## a cada pieza su propia clase y nivel: {id: {"tier", "level"}} (las piezas
@@ -103,6 +103,7 @@ func make_build(
 	build.charge = resolve.call(spec.get("charge"))
 	build.teleport = resolve.call(spec.get("teleport"))
 	build.hook = resolve.call(spec.get("hook"))
+	build.shield = resolve.call(spec.get("shield"))
 	# Un hueco vacio en medio de la lista se queda vacio (null) y en su sitio:
 	# si se quita el brazo 1, el arma del brazo 2 no se mueve a su lugar.
 	for key: String in ["sides", "tops", "modules"]:

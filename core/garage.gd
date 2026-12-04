@@ -31,6 +31,7 @@ const SLOTS: Array[String] = [
 	"charge",
 	"teleport",
 	"hook",
+	"shield",
 ]
 ## Huecos que son listas en el formato de builds.json, con su prefijo.
 const LISTS := {"side": "sides", "top": "tops", "module": "modules"}
@@ -53,7 +54,8 @@ const MODULE_FAMILIES: Array[String] = [
 ## que existe su dibujo, con el nombre de su elemento (blanco, rojo, azul).
 const PAINTS: Array[String] = ["PHYSICAL", "HEAT", "ENERGY"]
 ## Huecos cuya pieza se ve en el robot y se puede pintar.
-const PAINTABLE: Array[String] = ["torso", "legs", "chest", "assist", "side", "top"]
+## El escudo (OBS-022) se ve como el campo que levanta en combate.
+const PAINTABLE: Array[String] = ["torso", "legs", "chest", "assist", "side", "top", "shield"]
 
 ## Precio base de una pieza nueva por tipo (nombre de ItemDef.Type).
 ## Cuantas veces el precio de su tipo cuesta el arma especial de un campeon.

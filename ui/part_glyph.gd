@@ -1,8 +1,8 @@
 class_name PartGlyph
 extends RefCounted
 ## Dibujo de las piezas que no tienen el suyo en MechSprites: los modulos,
-## los tres especiales (embestida, salto y garfio) y las armas del
-## asistente. Cada una es un cartucho de metal con relieve (sombra, bisel,
+## los tres especiales (embestida, salto y garfio), los escudos (OBS-022) y
+## las armas del asistente. Cada una es un cartucho de metal con relieve (sombra, bisel,
 ## tornillos y contactos), con una ventana del color de su elemento y, en
 ## ella, el simbolo de lo que hace: una placa, un escudo, un ventilador, unas
 ## aletas, una bateria, un rayo, un nucleo... Los especiales y las armas del
@@ -17,7 +17,8 @@ const DRAWN: Array[ItemDef.Type] = [
 	ItemDef.Type.CHARGE,
 	ItemDef.Type.TELEPORT,
 	ItemDef.Type.HOOK,
-	ItemDef.Type.DRONE
+	ItemDef.Type.DRONE,
+	ItemDef.Type.SHIELD
 ]
 
 
@@ -75,6 +76,8 @@ static func draw(c: CanvasItem, rect: Rect2, item: ItemDef, alpha: float = 1.0) 
 			_hook(c, box, glow, alpha)
 		ItemDef.Type.DRONE:
 			_turret(c, box, item, glow, alpha)
+		ItemDef.Type.SHIELD:
+			_guard_piece(c, box, item.element, glow, alpha)
 
 
 # --- El cartucho ------------------------------------------------------------------
@@ -347,6 +350,114 @@ static func _hook(c: CanvasItem, box: Rect2, glow: Color, alpha: float) -> void:
 		c.draw_line(elbow, end, Color(METAL.lightened(0.5), alpha), 2.0)
 	c.draw_circle(tip, maxf(2.5, r * 0.26), Color(glow.lightened(0.2), alpha))
 	c.draw_arc(tip, maxf(2.5, r * 0.26), 0, TAU, 12, Color(0, 0, 0, 0.6 * alpha), 1.0)
+
+
+## Un escudo (OBS-022), de pie: el broquel (fisico) es una rodela de placas
+## con su umbo; la pantalla (calor), un panel alto con su rejilla; el campo
+## (energia), un emisor con el arco de fase delante. Los tres con la luz de
+## su elemento, como el campo que levantan en combate.
+static func _guard_piece(
+	c: CanvasItem, box: Rect2, element: int, glow: Color, alpha: float
+) -> void:
+	var h := box.size.y * 1.2
+	var mid := box.get_center()
+	match element:
+		ItemDef.Element.PHYSICAL:
+			var w := h * 0.78
+			var top := mid.y - h * 0.5
+			var outline := PackedVector2Array()
+			for i in 13:
+				var t := i / 12.0
+				var y := top + h * t
+				var half := w * 0.5 * (1.0 - pow(maxf(0.0, t - 0.45) / 0.55, 2.0) * 0.92)
+				outline.append(Vector2(mid.x + half, y))
+			for i in range(12, -1, -1):
+				var p := outline[i]
+				outline.append(Vector2(2.0 * mid.x - p.x, p.y))
+			_plate(c, outline, alpha)
+			# El bisel de dentro y los remaches del canto.
+			var inner := PackedVector2Array()
+			for p in outline:
+				inner.append(mid + (p - mid) * 0.84)
+			inner.append(inner[0])
+			c.draw_polyline(inner, Color(1, 1, 1, 0.22 * alpha), 1.0, true)
+			for i: int in [1, 4, 8, 17, 21, 24]:
+				var rivet := mid + (outline[i] - mid) * 0.92
+				c.draw_circle(rivet, maxf(1.0, h * 0.025), Color(METAL.lightened(0.5), alpha))
+			# Tres placas y el umbo, con la luz del elemento en las juntas.
+			for k: float in [0.3, 0.55]:
+				var y := top + h * k
+				var half := w * 0.5 * (1.0 - pow(maxf(0.0, k - 0.45) / 0.55, 2.0) * 0.92) - 2.0
+				c.draw_line(
+					Vector2(mid.x - half, y),
+					Vector2(mid.x + half, y),
+					Color(glow, 0.7 * alpha),
+					1.5
+				)
+			c.draw_line(
+				Vector2(mid.x, top + 3.0),
+				Vector2(mid.x, top + h - 4.0),
+				Color(0, 0, 0, 0.35 * alpha),
+				1.0
+			)
+			c.draw_circle(mid + Vector2(0, -h * 0.06), h * 0.11, Color(METAL.lightened(0.4), alpha))
+			c.draw_circle(mid + Vector2(0, -h * 0.06), h * 0.06, Color(glow.lightened(0.3), alpha))
+		ItemDef.Element.HEAT:
+			var panel := Rect2(mid - Vector2(h * 0.32, h * 0.5), Vector2(h * 0.64, h))
+			_block(c, panel, alpha, h * 0.12)
+			var grille := panel.grow_individual(-h * 0.1, -h * 0.14, -h * 0.1, -h * 0.3)
+			_window(c, grille, glow, alpha)
+			for i in 5:
+				var y := grille.position.y + grille.size.y * (i + 0.5) / 5.0
+				c.draw_line(
+					Vector2(grille.position.x + 2.0, y),
+					Vector2(grille.end.x - 2.0, y),
+					Color(glow.lightened(0.2), 0.8 * alpha),
+					1.5
+				)
+			# El pie: dos patas de anclaje.
+			for x: float in [panel.position.x + h * 0.12, panel.end.x - h * 0.12]:
+				c.draw_rect(
+					Rect2(x - h * 0.05, panel.end.y - h * 0.2, h * 0.1, h * 0.16),
+					Color(METAL_DARK, alpha)
+				)
+		_:
+			# El emisor, abajo a la izquierda, y el arco de fase delante.
+			var core := mid + Vector2(-h * 0.26, h * 0.18)
+			var r := h * 0.2
+			_block(c, Rect2(core - Vector2(r, r), Vector2(r, r) * 2.0), alpha, r * 0.5)
+			c.draw_circle(core, r * 0.5, Color(glow.darkened(0.6), alpha))
+			c.draw_circle(core, r * 0.3, Color(glow.lightened(0.4), alpha))
+			var at := core + Vector2(h * 0.08, 0)
+			for k in 3:
+				var radius := h * (0.42 + k * 0.1)
+				var shade := Color(glow, (0.85 - k * 0.25) * alpha)
+				c.draw_arc(at, radius, -1.25, 0.55, 18, shade, 2.5 - k * 0.6, true)
+			# Las celdas del campo, en el arco de fuera.
+			for i in 5:
+				var angle := lerpf(-1.1, 0.4, i / 4.0)
+				var cell := at + Vector2(cos(angle), sin(angle)) * h * 0.52
+				c.draw_circle(cell, maxf(1.2, h * 0.035), Color(glow.lightened(0.5), 0.9 * alpha))
+
+
+## Una plancha con la forma de `outline`: sombra, degradado de luz y borde.
+static func _plate(c: CanvasItem, outline: PackedVector2Array, alpha: float) -> void:
+	var shadow := PackedVector2Array()
+	for p in outline:
+		shadow.append(p + Vector2(1.5, 2.0))
+	c.draw_colored_polygon(shadow, Color(0, 0, 0, 0.5 * alpha))
+	var top := outline[0].y
+	var bottom := top
+	for p in outline:
+		bottom = maxf(bottom, p.y)
+	var colors := PackedColorArray()
+	for p in outline:
+		var t := (p.y - top) / maxf(bottom - top, 1.0)
+		colors.append(Color(METAL.lightened(0.2).lerp(METAL.darkened(0.35), t), alpha))
+	c.draw_polygon(outline, colors)
+	var edge := outline.duplicate()
+	edge.append(outline[0])
+	c.draw_polyline(edge, Color(EDGE, 0.75 * alpha), 1.0, true)
 
 
 # --- Las armas del asistente ----------------------------------------------------

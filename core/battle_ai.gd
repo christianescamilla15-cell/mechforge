@@ -145,6 +145,8 @@ func evaluate(e: BattleEngine, me: int) -> float:
 	# Habilidades del arbol: un escudo activado vale lo que absorbera, y un kit
 	# de reparacion sin usar vale parte de lo que curaria.
 	score += config.barrier_value * (foe_strike * mine.barrier - my_strike * foe.barrier)
+	# El escudo que se compra (OBS-022): lo que parara del siguiente golpe.
+	score += config.barrier_value * (_guard_worth(mine, foe_strike) - _guard_worth(foe, my_strike))
 	score += config.repair_hold * (_repair_worth(mine) - _repair_worth(foe))
 	# Bonificaciones en vigor (GDD 2.8): valen por lo que dan y lo que les queda.
 	score += config.buff_turn_value * (_buff_worth(mine) - _buff_worth(foe))
@@ -237,6 +239,7 @@ func _race_value(e: BattleEngine, me: int) -> float:
 		* _energy_starvation(foe, mine, false)
 	)
 	my_bar += config.barrier_value * foe_strike * mine.barrier
+	my_bar += config.barrier_value * _guard_worth(mine, foe_strike)
 	my_bar += config.repair_hold * _repair_worth(mine)
 	my_bar += config.evasion * config.position_discount * foe_strike * (1.0 - _reach(foe, distance))
 	# Lo que pesa en la del rival: lo que le queda y lo que el no le quitara.
@@ -250,6 +253,7 @@ func _race_value(e: BattleEngine, me: int) -> float:
 		* _energy_starvation(mine, foe, true)
 	)
 	foe_bar += config.barrier_value * my_strike * foe.barrier
+	foe_bar += config.barrier_value * _guard_worth(foe, my_strike)
 	foe_bar += config.repair_hold * _repair_worth(foe)
 	foe_bar += config.position_discount * my_strike * (1.0 - _reach(mine, distance))
 	var my_cell := _cell_terms(e, mine, my_strike, foe_strike)
@@ -383,6 +387,15 @@ func _taste(action: BattleAction) -> float:
 
 func _turn_ended(after: BattleEngine, before: BattleEngine) -> bool:
 	return after.is_over() or after.turn_number != before.turn_number
+
+
+## Lo que parara del siguiente golpe el escudo que se compra (OBS-022), en
+## fraccion de la vida del robot, contra golpes de `strike` (esa fraccion).
+func _guard_worth(mech: BattleMech, strike: float) -> float:
+	if mech.guard_left <= 0:
+		return 0.0
+	var most := mech.guard_left / float(maxi(mech.max_toughness(), 1))
+	return minf(most, strike * mech.guard_share)
 
 
 func _repair_worth(mech: BattleMech) -> float:
@@ -526,23 +539,26 @@ func _top_two(values: Array[int]) -> int:
 
 
 ## Dano medio de un golpe de ese hueco (tirada media y critico esperado),
-## como si el rival no tuviera escudo ni bastion: con la potencia, los
-## modulos, la perforacion y la rotura de energia. Es la vara con la que la
-## IA implacable valora los golpes (GDD 7). Salio de BattleEngine.
+## como si el rival no tuviera escudos (tampoco el que se compra, OBS-022)
+## ni bastion: con la potencia, los modulos, la perforacion y la rotura de
+## energia. Es la vara con la que la IA implacable valora los golpes (GDD 7).
+## Salio de BattleEngine.
 static func expected_hit(
 	engine: BattleEngine, user: BattleMech, target: BattleMech, key: String
 ) -> float:
 	if not user.slots.has(key) or not user.slots[key].def.deals_damage():
 		return 0.0
 	var def := user.slots[key].def
-	var guard := [target.shield_left, target.barrier, target.bastion_ready]
+	var guard := [target.shield_left, target.barrier, target.bastion_ready, target.guard_left]
 	target.shield_left = 0
 	target.barrier = 0
 	target.bastion_ready = false
+	target.guard_left = 0
 	var damage := engine.hit_damage(
 		def, user, target, 0.5, engine.crit_chance(def, target, user), key
 	)
 	target.shield_left = guard[0]
 	target.barrier = guard[1]
 	target.bastion_ready = guard[2]
+	target.guard_left = guard[3]
 	return float(damage)

@@ -42,6 +42,8 @@ const FIELDS := [
 	["push", "sheet_push", "high"],
 	["pull", "sheet_pull", "high"],
 	["uses", "sheet_uses", "high"],
+	["guard_share", "sheet_guard_share", "high"],
+	["guard", "sheet_guard", "high"],
 	["health", "stat_health", "high"],
 	["energy_cap", "stat_energy_cap", "high"],
 	["energy_regen", "stat_energy_regen", "high"],
@@ -130,6 +132,8 @@ static func text_of(item: ItemDef, key: String) -> String:
 			return "%d–%d" % [item.dmg_min, item.dmg_max]
 		"range":
 			return "%d–%d" % [item.range_min, item.range_max]
+		"guard_share":
+			return "%d %%" % item.guard_share
 	return str(int(item.get(key)))
 
 

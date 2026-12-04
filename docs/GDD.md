@@ -212,7 +212,7 @@ Pedido por el usuario el 2026-11-18. El golpe empuja al rival según el tamaño 
 | `costo_calor`, `costo_energia` | costos por uso | armas, dron, especiales |
 
 ## 4. Armado
-- **Huecos:** torso, piernas, **2 armas de brazo y 1 de hombro**, 1 arma de pecho, 1 robot de asistencia, **9 módulos en tres familias** (abajo) y un hueco por especial (embestida, salto y garfio). El arma de pecho va **aparte** de las armas (decisión del usuario, 2026-11-17) y su hueco se abre en el nivel 10.
+- **Huecos:** torso, piernas, **2 armas de brazo y 1 de hombro**, 1 arma de pecho, 1 robot de asistencia, **9 módulos en tres familias** (abajo), un hueco por especial (embestida, salto y garfio) y, desde el 2026-12-04, **el escudo** (abajo, OBS-022). El arma de pecho va **aparte** de las armas (decisión del usuario, 2026-11-17) y su hueco se abre en el nivel 10.
 - **Tres armas, una por alcance (decisión del usuario, 2026-11-21, OBS-033):** "Pensándolo bien, no van a ser 4 armas de brazos, solamente van a ser 2. Y las armas superior… nada más va a ser de un solo lado, que es el lado que se muestra. Entonces en total van a ser 3 armas. Y van a poder dividirse en una de corto alcance, mediano alcance y largo alcance para la superior. Y el torso en ese caso, que es la especial, de un solo disparo por partida. Y el asistente… y todos los módulos que puedes ir añadiendo. La parte de salto, garfio y embestida… En lateral 1 y 2 podemos poner armas de corto y mediano alcance. Y lo que es la parte de arma superior nada más queda una, que vendría siendo esta de largo alcance. Y eventualmente el asistente en el nivel 5 y el arma de pecho en el nivel 10." Hasta entonces eran cuatro de brazo y dos de hombro, como en el original.
   - **Los dos brazos, de corto y medio alcance:** hojas, cortas, medias y saboteadores (alcance máximo de 2 a 4). Cualquiera de las dos casillas acepta las dos distancias; el tipo de robot limita además qué formas lleva (§9).
   - **El hombro, de largo alcance:** baterías, obuses, arpones y, desde este cambio, **los rifles**, que eran arma de brazo (alcance 3 a 6) y pasan al hombro en lugar de desaparecer; así el Tirador conserva su rifle. Su dibujo de hombro, de momento, es el mismo rifle subido al hombro.
@@ -236,6 +236,34 @@ Pedido por el usuario el 2026-11-18. El golpe empuja al rival según el tamaño 
     3. *Un disparo, y la batería paga uno de cada cuatro:* energía 34 %, y 21 % con más batería.
     Regla que queda: el asistente no puede cambiar **cuántas veces** dispara ni **quién paga**. Tampoco puede haber un protocolo distinto por elemento en los mechs del Orden (físico 76 %, energía 28 %): todos llevan Blindaje, y de arma inferior una gemela de la superior, así que el asistente suma lo mismo a los dos lados. Blindaje se eligió midiendo: con Reactor o Criogenia en todos el balance se rompe (energía 25 %; físico e híbrido 63 %), Escolta es el más neutro sin batería, y Blindaje favorece un poco al calor justo en sentido contrario a la batería, que favorece al físico, así que aguanta todo el recorrido de la mejora. Las armas solo se recortan al rango de clases de su tipo en el asistente del jugador; los rivales llevan todo a la clase de su zona. Resultados en docs/CATALOGO_ARMAS.md.
   - En el código: piezas `ASSIST` de data/catalog.json (tools/catalog_gen.py), progreso común en `PlayerProfile.parts["asistente"]`, `BattleEngine._fire_assist`, `BattleMech.assist_power` y tests/unit/test_assist.gd.
+- **El escudo (2026-12-04, OBS-022).** Del usuario: «si quieres un escudo, también puedes comprarte un escudo, porque el escudo justamente te da una protección muy casi completa al primer ataque. Esa es la ventaja del escudo». Tiene su propio hueco (`shield`) y se compra en la armería como cualquier pieza, con su clase y su nivel. De cada golpe que recibe el robot para una parte fija, la de su modelo, hasta haber parado lo que aguanta, que es más o menos un golpe fuerte de su clase. Entonces se rompe y ya no vuelve en ese combate. Así, el primer golpe de verdad queda casi entero parado.
+  - **Tres modelos** (`data/catalog.json`, todos de Básica a Mítica):
+
+    | Modelo | Elemento | Peso | Para de cada golpe | Aguanta |
+    |---|---|---|---|---|
+    | Broquel de Acero | físico | 45 kg | 85 % | 320 |
+    | Pantalla Térmica | calor | 35 kg | 90 % | 260 |
+    | Campo de Fase | energía | 25 kg | 95 % | 210 |
+
+    El aguante de la tabla es el de Mítica al máximo y baja con la clase y el nivel, como el daño de las armas. Al subirlo, la tecla dice lo que gana («Escudo 216 → 218»). El más pesado aguanta más; el más ligero para más de cada golpe.
+  - **Crece con el blindaje del robot,** como su vida: lo que la armería, las habilidades y los prototipos le suben a la vida de sus piezas se lo suben también al escudo (`BattleMech`).
+  - **Mientras aguanta, los golpes no hacen crítico ni empujan con el impacto.** El empuje propio del arma sí, igual que con el escudo de energía.
+  - **Orden con los demás escudos:** un escudo de energía o de jefe para el golpe entero antes que él, y la materia oscura los ignora a todos.
+  - **Robots seguidos:** en el Exterminio y en los tres robots seguidos de la racha se levanta entero con cada robot, aunque la vida no se repare: cada robot rival trae el suyo. Si lo gastado siguiera gastado, el jugador tendría un escudo para tres y comprarlo le perjudicaría (medido con su partida, 12 por oleada: la oleada 11 bajaba del 92 % al 67 %).
+  - **Por qué un aguante y no solo el primer golpe** (medido en vivo con su partida, el 2026-12-04):
+    - El asistente dispara solo al final del turno y casi siempre golpeaba el primero. Con «solo el primer golpe», un tiro suyo de 1 de daño rompía el escudo sin parar nada.
+    - Un tope fijo por clase se quedaba corto contra los multiplicadores de su nivel: paró 229 de un golpe de 903. Por eso crece con el blindaje.
+  - **Pesa y cuenta para el límite,** como en el original. Su robot pesa 857 de 1043 kg, así que cabe sin quitar nada.
+  - **Los rivales:**
+    - En la arena y el Exterminio, el rival lleva el suyo (el de su elemento, a su clase) solo si el jugador lleva el suyo (`Campaign.loadout_of`, como con las armas y los módulos). La campaña y el combate libre no cambian: sin equipo que copiar, los robots salen sin escudo (`BuildLibrary.make`), y así las mediciones de equilibrio entre elementos siguen valiendo.
+    - El monitor lo dice en sus rasgos: «lleva Campo de Fase».
+    - La IA lo valora como el escudo de energía, por lo que parará del siguiente golpe (`BattleAI._guard_worth`), y no lo cuenta al medir sus propios golpes.
+  - **Cómo se ve:**
+    - En el robot desarmado, de pie en su soporte junto a las piernas. Si no hay escudo, se ve el contorno de uno, latiendo.
+    - En combate, una pared curva de celdas hexagonales delante del robot, del color de su escudo (`GuardField`). Destella con cada golpe que para («ESCUDO −153»), se apaga según lo que le queda y estalla en esquirlas al romperse.
+  - **Lo que cambia en la dificultad:** nada que se note, porque el rival lleva el suyo. Medido con su partida y un Broquel de Acero Mítico al máximo (`arena_streak_sim.gd`, 2026-12-04):
+    - **Exterminio** (oleadas 11/16/19/21, 12 por oleada): 92/8/25/33 % con escudo y 92/17/25/17 % sin él. Llega a cada robot con más vida: 62–81 % frente a 58–75 %.
+    - **Racha** (combates 15 a 20): 82/92/92/83/92/58 % con escudo y 88/100/100/83/67/58 % sin él. Llega al final igual.
 - **Peso:** límite de 1000 kg. Se permite sobrecarga hasta +10 kg, con −15 de vida por cada kg de más. Por encima de 1010 kg el mech no puede pelear.
 - **Obligatorio:** torso y piernas.
 - **Resistencias:** como máximo 1 módulo por tipo de resistencia. Desde el 2026-11-21 se avisa al elegir, no después (OBS-040): el módulo que repetiría una resistencia sale en rojo con el nombre y el hueco del que choca.

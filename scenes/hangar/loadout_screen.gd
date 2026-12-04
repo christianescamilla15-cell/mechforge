@@ -59,6 +59,8 @@ const BOXES := {
 	"side1": Vector2(0.915, 0.52),
 	"chest": Vector2(0.915, 0.71),
 	"assist": Vector2(0.085, 0.33),
+	# El escudo (OBS-022), bajo el asistente: no tiene dibujo en el robot.
+	"shield": Vector2(0.085, 0.52),
 	"legs": Vector2(0.5, 0.795),
 	"charge": Vector2(0.075, 0.805),
 	"teleport": Vector2(0.175, 0.805),
@@ -89,7 +91,7 @@ const ANCHORS := {
 	"legs": Vector2(0.5, 0.86),
 }
 ## Casillas pequenas: lo que no es arma ni cuerpo.
-const SMALL_PREFIXES: Array[String] = ["module", "charge", "teleport", "hook", "drone"]
+const SMALL_PREFIXES: Array[String] = ["module", "charge", "teleport", "hook", "drone", "shield"]
 
 ## El catalogo de la casilla elegida. Quien usa la pantalla (WorkshopScreen)
 ## oye sus senales.

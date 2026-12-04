@@ -599,6 +599,8 @@ static func stat_changes(now: ItemDef, then: ItemDef) -> String:
 		var b: int = then.get(key)
 		if a != b:
 			parts.append("%s %d → %d" % [Txt.t("stat_" + key), a, b])
+	if now.guard != then.guard:
+		parts.append("%s %d → %d" % [Txt.t("stat_guard"), now.guard, then.guard])
 	if now.energy_cost != then.energy_cost:
 		parts.append("%s → %d" % [Txt.t("cost_energy", [now.energy_cost]), then.energy_cost])
 	if now.heat_cost != then.heat_cost:
@@ -956,6 +958,8 @@ static func item_stats(item: ItemDef, long: bool) -> String:
 			parts.append(Txt.t("uses", [item.uses]))
 	if item.dmg_bonus > 0:
 		parts.append(Txt.t("stat_dmg_bonus", [item.dmg_bonus, Txt.t("boost_" + item.boost)]))
+	if item.guard > 0:
+		parts.append(Txt.t("stat_guard_line", [item.guard_share, item.guard]))
 	for key in ["health", "energy_cap", "energy_regen", "heat_cap", "cooling"]:
 		var value: int = item.get(key)
 		if value != 0:
