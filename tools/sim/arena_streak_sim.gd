@@ -39,6 +39,8 @@ extends SceneTree
 ##     --plus             el rival con el plus de vida y dano de antes (sin kit)
 ##     --gear=<ruta>      otro rival_gear.json
 ##     --rival-field=N    cada rival trae N mejoras de campo; --nofield, ninguna
+##     --back             todos los rivales vuelven con su revancha (OBS-058,
+##                        RivalLedger): las mejoras de campo de mas
 ##     --exterminio       con --only=N: la oleada N del Exterminio, sus robots
 ##                        seguidos sin reparar (OBS-055)
 
@@ -278,6 +280,7 @@ func _initialize() -> void:
 				var luck := RandomNumberGenerator.new()
 				luck.seed = seed_value + 17
 				var count := int(args.get("rival-field", str(field.for_streak(step))))
+				count += rival_gear.ledger.revenge_field if args.has("back") else 0
 				field.apply(rival, field.draw(rival, count, luck))
 			var rival_ai: BattleAI.Difficulty = BattleAI.Difficulty[str(
 				args.get("rival", fight["difficulty"])
@@ -438,6 +441,8 @@ func _exterminio(
 				luck.seed = seed_value + robot * 101 + 17
 				var planned := field.for_streak(wave) if streak else field.for_wave(wave)
 				var count := int(args.get("rival-field", str(planned)))
+				var ledger: RivalLedger = rival_gear.ledger if rival_gear else null
+				count += ledger.revenge_field if ledger and args.has("back") else 0
 				field.apply(rival, field.draw(rival, count, luck))
 			var tempers: TemperLibrary = context["tempers"]
 			var temper := tempers.config(library.temper_of(fight["enemy"]))

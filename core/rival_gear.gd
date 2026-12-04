@@ -28,6 +28,8 @@ var gear: ArenaGear
 var tree: UpgradeTree
 var skill_tree: SkillTree
 var pilots: PilotBook
+## Los rivales que vuelven (OBS-058); de data/rival_gear.json, "returning".
+var ledger := RivalLedger.new()
 
 
 static func load_file(path: String) -> RivalGear:
@@ -45,6 +47,7 @@ static func load_file(path: String) -> RivalGear:
 	out.wave_start = float(waves.get("start", 0.0))
 	out.wave_step = float(waves.get("per_wave", 0.0))
 	out.wave_max = float(waves.get("max", 1.0))
+	out.ledger = RivalLedger.from_dict((data as Dictionary).get("returning", {}))
 	return out
 
 
@@ -167,7 +170,9 @@ func dress(build: MechBuild, rival_kit: Dictionary, kits: Dictionary = {}) -> vo
 ## Campaign: "streak" y, en el Exterminio, "wave" y "robot"): su kit, con la
 ## parte que toca, y sus mejoras de campo (`field`; null, ninguna), al azar
 ## de `seed_value` para que el monitor ensene lo mismo que sale. Devuelve
-## {"kit", "field"} para ensenarlo.
+## {"kit", "field", "pilot"} para ensenarlo; "pilot": {"name", "level",
+## "back" (vuelve, RivalLedger), "record" y "new" (las mejoras de campo de
+## mas que trae al volver)}.
 func outfit(
 	build: MechBuild,
 	fight: Dictionary,
@@ -181,19 +186,28 @@ func outfit(
 	var share := share_for_wave(wave) if wave >= 0 else share_for_streak(step)
 	var rival_kit := kit(player, share, zone_armory, int(fight.get("skills", 0)))
 	dress(build, rival_kit, Campaign.kits_of(fight))
+	# Un piloto de la libreta que vuelve; si perdio la ultima vez, con mas.
+	var back := ledger.returning(player, fight, seed_value)
+	var extra := ledger.revenge(player, back) if back != "" else 0
 	var picks: Array[Dictionary] = []
+	var fresh: Array[Dictionary] = []
 	if field != null:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([seed_value, int(fight.get("robot", 0)), "campo"])
 		var count := field.for_wave(wave) if wave >= 0 else field.for_streak(step)
-		picks = field.draw(build, count, rng)
+		picks = field.draw(build, count + extra, rng)
+		fresh.assign(picks.slice(count))
 		field.apply(build, picks)
 	# Su piloto, con nombre de guerra y nivel (la suma de sus habilidades).
 	var level := 0
 	for skill: String in rival_kit["pilot"]:
 		level += int(rival_kit["pilot"][skill])
 	var callsign := pilots.callsign(seed_value) if pilots != null else ""
-	return {"kit": rival_kit, "field": picks, "pilot": {"name": callsign, "level": level}}
+	var pilot := {"name": back if back != "" else callsign, "level": level}
+	pilot["back"] = back != ""
+	pilot["record"] = RivalLedger.record_of(player, str(pilot["name"]))
+	pilot["new"] = fresh
+	return {"kit": rival_kit, "field": picks, "pilot": pilot}
 
 
 ## Sus armas de brazo y hombro, cambiadas por las de arena de su forma y

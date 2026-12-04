@@ -158,10 +158,9 @@ func arena_state(
 			[roundi(shop.reward("arena_win") * mult), roundi(shop.reward("arena_loss") * mult)]
 		)
 	]
-	# Lo que trae el rival de mas, para que se vea (OBS-057).
-	if str(rivals[0].get("field_line", "")) != "":
-		lines.append(str(rivals[0]["field_line"]))
-	state["lines"] = lines
+	# Si es un piloto que vuelve, lo primero (OBS-058); lo que trae de mas, al
+	# final (OBS-057).
+	state["lines"] = with_rival(lines, rivals[0])
 	return state
 
 
@@ -206,10 +205,9 @@ func exterminio_state(
 			"mission_exterminio_champion_prize",
 			[int(prize["points"]), Txt.t("arena_rank_%d" % int(prize["rank"]))]
 		)
-	# Lo que trae el rival de mas, para que se vea (OBS-057).
-	if str(rivals[0].get("field_line", "")) != "":
-		lines.append(str(rivals[0]["field_line"]))
-	state["lines"] = lines
+	# Si es un piloto que vuelve, lo primero (OBS-058); lo que trae de mas, al
+	# final (OBS-057).
+	state["lines"] = with_rival(lines, rivals[0])
 	state["warning"] = Txt.t("mission_exterminio_warning")
 	return state
 
@@ -362,8 +360,39 @@ func _outfit(
 	var pilot: Dictionary = dressed.get("pilot", {})
 	if str(pilot.get("name", "")) != "":
 		var said_pilot := Txt.t("rival_pilot", [pilot["name"], int(pilot["level"])])
+		if bool(pilot.get("back", false)):
+			said_pilot = called(pilot)
 		entry["detail"] = str(entry["detail"]) + " · " + said_pilot
 	entry["field_line"] = field_line(picks)
+
+
+## Como se llama en combate el piloto rival (`pilot`, de RivalGear.outfit):
+## su nombre o, si vuelve (OBS-058), "¡Sable vuelve!".
+static func called(pilot: Dictionary) -> String:
+	var name := str(pilot.get("name", ""))
+	return Txt.t("rival_back_name", [name]) if bool(pilot.get("back", false)) else name
+
+
+## Las lineas del monitor con las del rival: delante, si es un piloto que
+## vuelve (OBS-058), como os fue y con que vuelve; detras, las mejoras de
+## campo que trae.
+static func with_rival(lines: Array[String], entry: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var pilot: Dictionary = (entry.get("outfit", {}) as Dictionary).get("pilot", {})
+	if bool(pilot.get("back", false)):
+		var record: Dictionary = pilot["record"]
+		var name := str(pilot["name"])
+		out.append(Txt.t("rival_back", [name, int(record["beaten"]), int(record["won"])]))
+		var fresh: Array = pilot.get("new", [])
+		if not fresh.is_empty():
+			var with: Array[String] = []
+			for pick: Dictionary in fresh:
+				with.append(Txt.t("field_with_" + str(pick["id"])))
+			out.append(Txt.t("rival_back_new", [name, " y ".join(with)]))
+	out.append_array(lines)
+	if str(entry.get("field_line", "")) != "":
+		out.append(str(entry["field_line"]))
+	return out
 
 
 ## Las mejoras de campo que trae, en una linea para el monitor: "Trae:

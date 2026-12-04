@@ -42,6 +42,7 @@ const LIVE_SHOTS: Dictionary[String, String] = {
 	"garaje": "garage_test",
 	"misiones": "missions_test",
 	"piloto": "pilot_test",
+	"vuelve": "returning_test",
 }
 
 var _rules := RulesConfig.new()
@@ -824,6 +825,8 @@ func _start_battle(spec: Dictionary) -> void:
 	player_build.pilot = _pilots.name_of(_profile)
 	var rival: Dictionary = spec.get("rival_outfit", {}).get("pilot", {})
 	enemy_build.pilot = str(rival.get("name", _pilots.callsign(int(spec["seed"]))))
+	if rival.has("name"):
+		_battle.names[1] = _battle.names[1].replace(Txt.t("rival"), MissionBrief.called(rival))
 	var first := RandomNumberGenerator.new()
 	first.seed = hash([int(spec["seed"]), "empieza"])
 	var edge := player_build.skills.initiative - enemy_build.skills.initiative
@@ -871,6 +874,9 @@ func _on_battle_finished(player_won: bool) -> void:
 	var result := _campaign.finish_fight(
 		_profile, _shop, _spec["mode"], player_won, _progression, bonus
 	)
+	# El piloto rival queda en la libreta: puede volver (OBS-058).
+	var rival: Dictionary = _spec.get("rival_outfit", {}).get("pilot", {})
+	_rival_gear.ledger.record(_profile, rival, player_won)
 	# Los hitos de la racha (OBS-051): un arma de arena al azar.
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([int(_spec.get("seed", 0)), _profile.wins])

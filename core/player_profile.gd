@@ -72,6 +72,9 @@ var exterminio_robot: int = 0
 var exterminio_field: Array[Dictionary] = []
 ## El piloto (OBS-024, PilotBook): {"name", "skills": {habilidad: nivel}}.
 var pilot: Dictionary = {}
+## La libreta de rivales (OBS-058, RivalLedger): {nombre del piloto:
+## {"beaten", "won", "lost_last", "seen"}}.
+var rivals: Dictionary = {}
 ## Puntos de mejora (OBS-051): se ganan en la racha de la arena y se gastan
 ## en las ramas del arbol que salen de la armeria. `arena_points` es el bote
 ## de puntos sin cobrar de la racha en marcha; se pierde con el de celdas.
@@ -272,6 +275,9 @@ func end_run() -> void:
 	wins = 0
 	losses = 0
 	boss_wins = 0
+	# El piloto vuelve a empezar (conserva su nombre) y la libreta, tambien.
+	pilot.erase("skills")
+	rivals.clear()
 
 
 func level_of(track: String) -> int:
@@ -533,6 +539,7 @@ func to_dict() -> Dictionary:
 		"exterminio_robot": exterminio_robot,
 		"exterminio_field": exterminio_field.duplicate(true),
 		"pilot": pilot.duplicate(true),
+		"rivals": rivals.duplicate(true),
 		"upgrade_points": upgrade_points,
 		"arena_points": arena_points,
 		"tree": tree.duplicate(),
@@ -578,6 +585,8 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 	profile.arena_robot = maxi(0, int(data.get("arena_robot", 0)))
 	var pilot: Variant = data.get("pilot", {})
 	profile.pilot = (pilot as Dictionary).duplicate(true) if pilot is Dictionary else {}
+	var rivals: Variant = data.get("rivals", {})
+	profile.rivals = (rivals as Dictionary).duplicate(true) if rivals is Dictionary else {}
 	for pick: Variant in data.get("arena_field", []):
 		if pick is Dictionary:
 			profile.arena_field.append(pick)

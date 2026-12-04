@@ -748,3 +748,30 @@ func pilot_test() -> void:
 	await shot("cabina_2")
 	get_tree().process_frame.disconnect(low)
 	get_tree().quit(0)
+
+
+## Los rivales que vuelven (OBS-058, `--menu-shot=vuelve`): con Sable en la
+## libreta (le gano 2 y perdio 1, y perdio la ultima), el monitor de la racha
+## dice que vuelve y con que, el combate lo anuncia y al ganar se apunta.
+## Sin guardar.
+func returning_test() -> void:
+	var profile := main._profile
+	profile.rivals["Sable"] = {"beaten": 2, "won": 1, "lost_last": true, "seen": -10}
+	main._rival_gear.ledger.chance = 1.0
+	await get_tree().create_timer(0.8).timeout
+	var hangar := main.open_workshop()
+	await get_tree().create_timer(0.5).timeout
+	hangar.open_missions("arena")
+	await get_tree().create_timer(2.6).timeout
+	await shot("monitor")
+	main._on_arena_pressed()
+	var pilot: Dictionary = main._spec["rival_outfit"]["pilot"]
+	print("VUELVE %s vuelve=%s nuevas=%s" % [pilot["name"], pilot["back"], pilot["new"]])
+	print("VUELVE nombres=%s" % [main._battle.names])
+	await get_tree().create_timer(0.5).timeout
+	await shot("anuncio")
+	await get_tree().create_timer(2.0).timeout
+	await shot("combate")
+	main._on_battle_finished(true)
+	print("VUELVE libreta=%s" % [profile.rivals])
+	get_tree().quit(0)
