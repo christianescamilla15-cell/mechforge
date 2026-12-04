@@ -344,12 +344,14 @@ func hit(seconds: float, color: Color = Color.WHITE) -> Tween:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _walking and _locomotion == "walk":
+	if _walking and _locomotion != "hover":
 		var before := floorf(_gait / PI)
 		_gait += delta * GAIT_SPEED * _gait_dir
-		# Cada media zancada un pie toca el suelo.
+		# Cada media zancada un pie toca el suelo; rodando (OBS-059), el polvo
+		# sale de detras.
 		if floorf(_gait / PI) != before:
-			footstep.emit(position)
+			var rear := -46.0 * facing * _gait_dir if _locomotion == "roll" else 0.0
+			footstep.emit(position + Vector2(rear, 0.0))
 	queue_redraw()
 
 
@@ -835,6 +837,9 @@ func _draw_rigid_legs(tint: Color) -> float:
 		var at := Vector2(0.0, lift)
 		var paint := build.paint_of("legs")
 		_sprites.draw_dressed(self, _sprites.legs_set, "legs", paint, tint, at, build.legs, _time)
+		# Rodando (OBS-059): sus ruedas u orugas, desenfocadas por el giro.
+		if _locomotion == "roll" and _walking:
+			_sprites.draw_spin(self, _sprites.legs_set, paint, tint, at, _time)
 	return lift
 
 

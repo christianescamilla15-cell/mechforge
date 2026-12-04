@@ -84,3 +84,6 @@ Generado por `tools/audio/curate.py`. Todo es **CC0** (dominio público, https:/
 | `impactos/chispas_1.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |
 | `impactos/chispas_2.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |
 | `impactos/chispas_3.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |
+| `mech/rodar_ruedas.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |
+| `mech/rodar_orugas.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |
+| `mech/levitar.ogg` | diseñado por capas (tools/audio/design.py) | MechForge |  |

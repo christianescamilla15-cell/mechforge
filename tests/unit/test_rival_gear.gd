@@ -189,3 +189,27 @@ func test_sus_piernas_copian_las_tuyas() -> void:
 	rival = _rival()
 	_gear.dress(rival, kit)
 	assert_eq(int(rival.legs.aspects.get("grosor", 0)), 5)
+
+
+## A veces el rival rueda o levita (OBS-059): sus piernas que andan pasan a
+## ser las de su elemento que ruedan o levitan, a su clase y nivel; con la
+## misma semilla, siempre igual; los campeones no cambian.
+func test_a_veces_el_rival_rueda() -> void:
+	assert_gt(_gear.rolling_chance, 0.0)
+	assert_lt(_gear.rolling_chance, 1.0, "no siempre")
+	var before := _gear.rolling_chance
+	_gear.rolling_chance = 1.0
+	var rival := _rival()
+	var walking := rival.legs
+	assert_true(_gear.roll_legs(rival, {"streak": 3}, 9))
+	assert_eq(rival.legs.id, "piernas_rodillos", "las de calor ruedan")
+	assert_eq([rival.legs.tier, rival.legs.level], [walking.tier, walking.level])
+	assert_false(_gear.roll_legs(rival, {"streak": 3}, 9), "ya rueda")
+	var champion := _rival()
+	assert_false(_gear.roll_legs(champion, {"champion": 2}, 9))
+	_gear.rolling_chance = before
+	var rolled := 0
+	for seed_value in 200:
+		if _gear.roll_legs(_rival(), {"streak": 3}, seed_value):
+			rolled += 1
+	assert_between(rolled, 30, 100, "unas veces si y otras no")

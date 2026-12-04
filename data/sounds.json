@@ -50,6 +50,9 @@
     "impacto_ultimo": {"files": ["impactos/ultimo"], "volume_db": 4.0},
 
     "paso": {"files": ["mech/paso"], "volume_db": -9.0, "pitch": [0.55, 0.65]},
+    "rodar_ruedas": {"files": ["mech/rodar_ruedas"], "volume_db": -11.0, "pitch": [0.92, 1.06]},
+    "rodar_orugas": {"files": ["mech/rodar_orugas"], "volume_db": -10.0, "pitch": [0.9, 1.04]},
+    "levitar": {"files": ["mech/levitar"], "volume_db": -12.0, "pitch": [0.95, 1.05]},
     "pisoton": {"files": ["mech/pisoton"], "pitch": [0.55, 0.65]},
     "propulsor": {"files": ["mech/propulsor"], "volume_db": 0.0},
     "salto": {"files": ["mech/salto"]},

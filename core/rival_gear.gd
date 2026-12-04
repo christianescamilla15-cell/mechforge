@@ -30,6 +30,10 @@ var skill_tree: SkillTree
 var pilots: PilotBook
 ## Los rivales que vuelven (OBS-058); de data/rival_gear.json, "returning".
 var ledger := RivalLedger.new()
+## Rivales que ruedan o levitan (OBS-059), "rolling_legs": la probabilidad
+## y las piernas de cada elemento ({nombre de ItemDef.Element: id}).
+var rolling_chance := 0.0
+var rolling_legs: Dictionary = {}
 
 
 static func load_file(path: String) -> RivalGear:
@@ -48,6 +52,11 @@ static func load_file(path: String) -> RivalGear:
 	out.wave_step = float(waves.get("per_wave", 0.0))
 	out.wave_max = float(waves.get("max", 1.0))
 	out.ledger = RivalLedger.from_dict((data as Dictionary).get("returning", {}))
+	var rolling: Dictionary = (data as Dictionary).get("rolling_legs", {})
+	out.rolling_chance = clampf(float(rolling.get("chance", 0.0)), 0.0, 1.0)
+	for element: String in ItemDef.Element.keys():
+		if rolling.has(element):
+			out.rolling_legs[element] = str(rolling[element])
 	return out
 
 
@@ -192,6 +201,7 @@ func outfit(
 	var step := int(fight.get("streak", -1))
 	var share := share_for_wave(wave) if wave >= 0 else share_for_streak(step)
 	var rival_kit := kit(player, share, zone_armory, int(fight.get("skills", 0)))
+	roll_legs(build, fight, seed_value)
 	dress(build, rival_kit, Campaign.kits_of(fight))
 	# Un piloto de la libreta que vuelve; si perdio la ultima vez, con mas.
 	var back := ledger.returning(player, fight, seed_value)
@@ -215,6 +225,30 @@ func outfit(
 	pilot["record"] = RivalLedger.record_of(player, str(pilot["name"]))
 	pilot["new"] = fresh
 	return {"kit": rival_kit, "field": picks, "pilot": pilot}
+
+
+## A veces el rival rueda o levita (OBS-059): con la probabilidad de los
+## datos y la misma semilla que el monitor, sus piernas que andan pasan a ser
+## las de su elemento que ruedan o levitan, a su clase y nivel. Los campeones
+## no cambian. Devuelve si las cambio.
+func roll_legs(build: MechBuild, fight: Dictionary, seed_value: int) -> bool:
+	if catalog == null or rules == null or build.legs == null or rolling_chance <= 0.0:
+		return false
+	if int(fight.get("champion", -1)) >= 0:
+		return false
+	for tag: String in [ItemDef.TAG_TRACKS, ItemDef.TAG_WHEELS, ItemDef.TAG_HOVER]:
+		if build.legs.has_tag(tag):
+			return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, int(fight.get("robot", 0)), "piernas"])
+	if rng.randf() >= rolling_chance:
+		return false
+	var id := str(rolling_legs.get(ItemDef.Element.find_key(build.legs.element), ""))
+	var def := catalog.get_item(id)
+	if def == null:
+		return false
+	build.legs = ItemScaling.resolve(def, rules, build.legs.tier, build.legs.level)
+	return true
 
 
 ## Sus armas de brazo y hombro, cambiadas por las de arena de su forma y

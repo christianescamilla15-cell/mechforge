@@ -58,6 +58,8 @@ var _channel: String = ""
 var _launching := false
 var _stage: HangarStage
 var _toast: Label
+## El rotulo de volver al hangar con algo abierto (OBS-050).
+var _exit: ExitSign
 
 
 func _ready() -> void:
@@ -135,6 +137,22 @@ func _build_hud() -> void:
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
+	_exit = ExitSign.new()
+	_exit.visible = false
+	_exit.pressed.connect(close_panels)
+	add_child(_exit)
+
+
+## El rotulo de volver al hangar (OBS-050): con algo abierto, arriba a la
+## izquierda; no con el especialista, que tapa todo y lleva su aspa.
+func _place_exit() -> void:
+	if _exit == null:
+		return
+	var page := current_page()
+	_exit.visible = page != "" and page != "especialista" and _channel == ""
+	_exit.position = Vector2(size.x * 0.015, size.y * 0.025)
+	_exit.size = Vector2(size.x * 0.12, size.y * 0.045)
+	_exit.queue_redraw()
 
 
 # --- Estado ------------------------------------------------------------------
@@ -179,6 +197,7 @@ func refresh() -> void:
 		_stage.hide_loadout()
 		_stage.hide_case()
 	_refresh_info()
+	_place_exit()
 	# Con todo recogido, la diana prueba el arma de la ultima casilla tocada.
 	var item := _selected_item()
 	_stage.can_test = (

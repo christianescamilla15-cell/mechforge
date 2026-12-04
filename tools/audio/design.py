@@ -277,7 +277,47 @@ def bullet_hit(seed, pitch=1.0, whine=0.0, length=0.5):
 
 
 # Cada sonido: (archivo, receta, parametros).
+def rolling(seed, kind="ruedas", length=0.95):
+    """Un mech que se desliza sin pasos (OBS-059, punto 3). Ruedas: el zumbido
+    de los motores de cubo, que arranca y se va, y la grava que cruje bajo
+    ellas. Orugas: el traqueteo de los eslabones a ritmo, el motor grave y el
+    chirrido de la cadena. Levitar: un zumbido grave con batido y el aire que
+    empuja, sin roce."""
+    rng = np.random.default_rng(seed)
+    t = seconds(length)
+    n = len(t)
+    env = np.minimum(1.0, t / 0.08) * np.minimum(1.0, (length - t) / 0.3).clip(0.0, 1.0)
+    rumble = band(rng.standard_normal(n), 35, 180) * env
+    if kind == "orugas":
+        rate = 13.0
+        clank = clicks(rng, n, int(rate * length), length, tone=(700, 2300), decay=0.01)
+        motor_freq = 52 * (1.0 + 0.25 * bell(n, 0.4, 1.0))
+        saw = 2.0 * ((np.cumsum(motor_freq) / RATE) % 1.0) - 1.0
+        motor = band(saw, 50, 700) * env
+        squeal = sweep(rng.standard_normal(n), 2300 + 260 * np.sin(2 * np.pi * 1.7 * t), 9.0)
+        layers = [(rumble, 0, 0.9), (motor, 0, 0.55), (clank * env, 0, 0.7), (squeal * env, 0, 0.12)]
+    elif kind == "levita":
+        hum = np.sin(2 * np.pi * 68 * t) + 0.5 * np.sin(2 * np.pi * 137 * t)
+        hum *= (0.75 + 0.25 * np.sin(2 * np.pi * 6.0 * t)) * env
+        air = band(rng.standard_normal(n), 280, 1500) * env
+        layers = [(hum, 0, 0.8), (air, 0, 0.25), (rumble, 0, 0.3)]
+    else:
+        whir_freq = 95 + 70 * bell(n, 0.45, 1.2)
+        saw = 2.0 * ((np.cumsum(whir_freq) / RATE) % 1.0) - 1.0
+        whir = band(saw, 110, 1800) * env
+        whine = np.sin(2 * np.pi * np.cumsum(whir_freq * 6.0) / RATE) * env
+        grit = band(rng.standard_normal(n), 1200, 4200)
+        grit *= (0.45 + 0.55 * np.abs(np.sin(2 * np.pi * 23 * t + rng.uniform(0, 3)))) * env
+        layers = [(rumble, 0, 0.8), (whir, 0, 0.6), (whine, 0, 0.06), (grit, 0, 0.14)]
+    mid = drive(put(layers, length), 1.4)
+    return finish(room(widen(rng, mid, 0.25), 0.4, 0.12, 0.3))
+
+
 DESIGNS = [
+    # Piernas que se deslizan (OBS-059): ruedas, orugas y levitar.
+    ("mech/rodar_ruedas", rolling, {"seed": 301, "kind": "ruedas"}),
+    ("mech/rodar_orugas", rolling, {"seed": 307, "kind": "orugas", "length": 1.05}),
+    ("mech/levitar", rolling, {"seed": 311, "kind": "levita", "length": 0.9}),
     # Ametralladora: nueve balas seguidas, asi que cada una es corta y seca.
     ("armas/bala_1", gunshot, {"seed": 11, "length": 0.22, "tail": 0.07, "wet": 0.08,
                                 "thump_hz": (200, 78), "thump_tau": 0.03, "body_tau": 0.025,

@@ -37,6 +37,9 @@ const LOOK_STEPS := 6
 const ASSIST_SET := "asistente_ligero"
 ## Unidades de MechView por pixel de esos sprites.
 const ASSIST_UNIT := 0.62
+## Donde empiezan las ruedas u orugas en el dibujo de unas piernas de una
+## pieza (parte del alto): lo que se desenfoca al rodar (draw_spin).
+const SPIN_BAND := 0.7
 ## Piernas que no andan, por su etiqueta del catalogo: se dibujan enteras,
 ## sin esqueleto.
 const SPECIAL_LEGS: Dictionary[String, String] = {
@@ -360,6 +363,28 @@ func draw_dressed(
 	var box := Rect2(hip_point() - anchor * UNIT_SCALE + offset, texture.get_size() * UNIT_SCALE)
 	var tip := piece_tip(set_name, kind) + offset
 	AspectLook.draw(canvas, texture, box, tip, element, tint, levels, time)
+
+
+## Las ruedas u orugas de unas piernas de una pieza mientras ruedan
+## (OBS-059): la franja de abajo del dibujo, repetida a los lados y tenue,
+## como desenfocada por el giro. Su sitio no cambia de una fase a otra, asi
+## que vale para todos los dibujos.
+func draw_spin(
+	canvas: CanvasItem, set_name: String, element: int, tint: Color, offset: Vector2, time: float
+) -> void:
+	var anchors := _load_anchors(set_name)
+	var texture := _texture(set_name, "legs", element)
+	if not anchors.get("legs") is Dictionary or texture == null:
+		return
+	var anchor := Vector2(anchors["legs"]["hip"][0], anchors["legs"]["hip"][1])
+	var top_left := hip_point() - anchor * UNIT_SCALE + offset
+	var size := texture.get_size()
+	var band := Rect2(0.0, size.y * SPIN_BAND, size.x, size.y * (1.0 - SPIN_BAND))
+	for side: float in [-1.0, 1.0]:
+		var shift := side * (3.0 + 2.0 * absf(sin(time * 31.0)))
+		var at := top_left + Vector2(shift, band.position.y * UNIT_SCALE)
+		var blur := Color(tint.r, tint.g, tint.b, tint.a * 0.4)
+		canvas.draw_texture_rect_region(texture, Rect2(at, band.size * UNIT_SCALE), band, blur)
 
 
 ## Esqueleto de las piernas en el color de su elemento (null sin arte).

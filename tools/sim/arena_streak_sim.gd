@@ -273,6 +273,8 @@ func _initialize() -> void:
 				var part := rival_gear.share_for_streak(step)
 				var trained := int(fight.get("skills", 0))
 				var rival_kit := rival_gear.kit(profile, part, campaign.enemy_armory(zone), trained)
+				# Como RivalGear.outfit: a veces rueda o levita (OBS-059).
+				rival_gear.roll_legs(rival, fight, seed_value)
 				rival_gear.dress(rival, rival_kit, Campaign.kits_of(fight))
 				if r == 0:
 					print("  kit del combate %d: %s" % [step + 1, _kit_text(rival_kit)])
@@ -432,6 +434,7 @@ func _exterminio(
 				)
 				var trained := int(fight.get("skills", 0))
 				var rival_kit := rival_gear.kit(context["profile"], share, zone_armory, trained)
+				rival_gear.roll_legs(rival, fight, seed_value + robot)
 				rival_gear.dress(rival, rival_kit, Campaign.kits_of(fight))
 				if r == 0 and robot == 0:
 					print("  kit de la oleada %d: %s" % [wave + 1, _kit_text(rival_kit)])

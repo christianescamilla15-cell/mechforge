@@ -335,8 +335,7 @@ func _play_event(entry: Dictionary) -> void:
 				await _arena.mechs[actor].jump_to(destination, step).finished
 				_arena.dust(destination, step * 0.6)
 			else:
-				Sfx.play("paso")
-				Sfx.play("paso", step * 0.5)
+				_move_sound(actor, step)
 				await _arena.mechs[actor].move_to(destination, step).finished
 		"cool", "forced_cool", "shutdown":
 			var amount: int = entry.get("amount", 0)
@@ -438,6 +437,20 @@ func _approach(event: String, entry: Dictionary, actor: int, point: Vector2, ste
 				_arena.dust(point, step * 0.5)
 		_:
 			await mover.move_to(point, step).finished
+
+
+## Lo que suena al moverse segun sus piernas (OBS-059, punto 3): pasos, el
+## zumbido de las ruedas, el traqueteo de las orugas o el de levitar.
+func _move_sound(index: int, step: float) -> void:
+	var legs := engine.mechs[index].build.legs
+	match MechView.locomotion_of(legs):
+		"roll":
+			Sfx.play("rodar_orugas" if legs.has_tag(ItemDef.TAG_TRACKS) else "rodar_ruedas")
+		"hover":
+			Sfx.play("levitar")
+		_:
+			Sfx.play("paso")
+			Sfx.play("paso", step * 0.5)
 
 
 ## El color de las estelas de un robot: el de su torso (su pintura).

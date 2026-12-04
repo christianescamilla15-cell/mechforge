@@ -234,3 +234,62 @@ func legs_test() -> void:
 	await get_tree().create_timer(1.5).timeout
 	await shot("combate_b")
 	get_tree().quit(0)
+
+
+## Prueba en vivo de las piernas que ruedan (OBS-059, punto 3;
+## `--menu-shot=ruedas`, con `--real-profile` y sin guardar): un combate de
+## la arena contra un rival que rueda (la probabilidad, a 1) y los dos
+## robots moviendose: el desenfoque de las ruedas u orugas y el polvo de
+## detras. Dice que piernas lleva cada uno.
+func rolling_test() -> void:
+	await get_tree().create_timer(0.8).timeout
+	main._rival_gear.rolling_chance = 1.0
+	main._on_arena_pressed()
+	var battle := main._battle
+	var arena := battle._arena
+	var mechs := battle.engine.mechs
+	print("RUEDAS tuyas=%s rival=%s" % [mechs[0].build.legs.id, mechs[1].build.legs.id])
+	battle.set_process(false)
+	await get_tree().create_timer(1.6).timeout
+	for i in 2:
+		var view := arena.mechs[i]
+		var home := view.position
+		var away := home + Vector2(ArenaView.CELL_WIDTH * (1.0 if i == 0 else -1.0), 0.0)
+		view.move_to(away, 0.9)
+		await get_tree().create_timer(0.45).timeout
+		await shot("rueda_%d" % i)
+		await get_tree().create_timer(0.6).timeout
+		view.move_to(home, 0.6)
+		await get_tree().create_timer(0.8).timeout
+	get_tree().quit(0)
+
+
+## Prueba en vivo del rotulo para salir (OBS-050, `--menu-shot=salir`, con
+## `--real-profile` y sin guardar): se abre cada cosa del hangar (el estuche
+## de una pieza, la consola de mejoras, el especialista y los ajustes), se ve
+## el rotulo abajo a la izquierda y se pulsa: todo tiene que cerrarse.
+func exit_test() -> void:
+	await get_tree().create_timer(0.8).timeout
+	var workshop := main.open_workshop()
+	var stage := workshop._stage
+	await get_tree().create_timer(0.6).timeout
+	for page: String in ["taller", "mejoras", "especialista", "ajustes"]:
+		if page == "taller":
+			await _click(stage.teardown.rect_of("slot:side0").get_center())
+			await get_tree().create_timer(0.4).timeout
+			var change: Rect2 = stage.tag._keys.get("change", Rect2())
+			await _click(change.get_center())
+		else:
+			workshop.show_page(page)
+		await get_tree().create_timer(0.7).timeout
+		var sign := Rect2(workshop._exit.position, workshop._exit.size)
+		print("SALIR %s: rotulo a la vista=%s" % [page, workshop._exit.visible])
+		await _move(sign.get_center())
+		await get_tree().create_timer(0.3).timeout
+		await shot("abierto_" + page)
+		var before := workshop.current_page()
+		await _click(sign.get_center())
+		await get_tree().create_timer(0.6).timeout
+		print("SALIR %s: abierto=%s, tras el rotulo=%s" % [page, before, workshop.current_page()])
+	await shot("cerrado")
+	get_tree().quit(0)
