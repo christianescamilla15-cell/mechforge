@@ -46,6 +46,8 @@ Fogonazo en círculo, 12 caminos y 17 cuerpos de proyectil con estela (`ShotFx`)
 
 Todo se escala con la velocidad del combate (1, 1.5, 2, 3). Las pausas suman menos de 0.3 s por turno a 1×. Conviene un ajuste "impactos completos / reducidos" y no pasar de 3 destellos de pantalla completa por segundo (WCAG 2.3.1).
 
+**Hecho:** del 1 al 5 y el 11, primer bloque (2026-11-24); el 6, 7, 9 y 10, segundo bloque (2026-12-04, GDD §12.2). El 8 quedó en «brillo con tinta» (GDD §12.0).
+
 ## Con presupuesto de 1 GB
 
 - **Cómo producirlos.** SDXL no sirve para secuencias (cada cuadro sale distinto y parpadea): sirve para fotogramas clave sueltos (estallido, arco de tajo, estrella, rayo) animados con escala, giro y un "dissolve". Blender (instalado) puede simular humo y fuego con sombreado a bandas y contorno de tinta (Line Art), en el estilo del juego, 32–48 cuadros; comparte la GPU, así que pasa por `tools/art/run.ps1`. Godot mismo puede renderizar los efectos de código a alta resolución, como `tools/*_frames.gd`.

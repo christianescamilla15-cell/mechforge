@@ -289,7 +289,11 @@ func _play_event(entry: Dictionary) -> void:
 				_break_guard(entry, target)
 			if damage > 0:
 				_arena.mechs[target].hit(step, shot_color)
-				_arena.impact(target, _impact_tier(def, damage, target), step)
+				var tier := _impact_tier(def, damage, target)
+				_arena.impact(target, tier, step)
+				# Lo que hace segun su elemento (OBS-052, segundo bloque).
+				var element := def.element if def != null else ItemDef.Element.PHYSICAL
+				_arena.element_hit(target, actor, element, tier, shot_color, speed)
 				_float_damage(entry, target, damage)
 				_float_answer(entry, actor, target, step)
 			if crit:
@@ -327,6 +331,7 @@ func _play_event(entry: Dictionary) -> void:
 			var destination := _arena.cell_point(entry["to"])
 			if _is_jump(entry, actor):
 				Sfx.play("propulsor")
+				Afterimage.trail(_arena.mechs[actor], _trail_color(actor), step * 0.8, 3)
 				await _arena.mechs[actor].jump_to(destination, step).finished
 				_arena.dust(destination, step * 0.6)
 			else:
@@ -399,11 +404,9 @@ func _play_event(entry: Dictionary) -> void:
 			await get_tree().create_timer(step).timeout
 		"win":
 			var loser := 1 - int(entry["winner"])
-			# El golpe final se congela mas (OBS-052).
+			# El golpe final se congela mas y el KO completo (OBS-052).
 			await _arena.hitstop(1 - loser, HitJuice.STOP_KO, speed)
-			Sfx.play("destruido")
-			_arena.explode(_arena.mechs[loser].hit_point(), step * 2.0)
-			await _arena.mechs[loser].destroy(step * 2.0).finished
+			await KoFx.play(_arena, loser, step)
 
 	_state = [snapshot[0], snapshot[1]]
 	# Cada evento trae la bonificacion que queda en la arena tras el.
@@ -417,18 +420,30 @@ func _play_event(entry: Dictionary) -> void:
 ## Las armas que retroceden o avanzan se mueven despues del disparo.
 func _approach(event: String, entry: Dictionary, actor: int, point: Vector2, step: float) -> void:
 	var mover := _arena.mechs[actor]
+	# Estelas fantasma (OBS-052, segundo bloque) del color de su elemento.
+	var trail := _trail_color(actor)
 	match event:
 		"teleport":
+			Afterimage.leave(mover, trail, step)
 			await mover.blink_to(point, step).finished
+			Afterimage.leave(mover, trail, step)
 		"charge":
+			Afterimage.trail(mover, trail, step * 0.6, 5)
 			await mover.dash_to(point, step * 0.6).finished
 		"weapon":
 			var def := _event_def(entry, actor)
 			if def != null and def.has_tag(ItemDef.TAG_SWORD):
+				Afterimage.trail(mover, trail, step * 0.7, 3)
 				await mover.jump_to(point, step * 0.8).finished
 				_arena.dust(point, step * 0.5)
 		_:
 			await mover.move_to(point, step).finished
+
+
+## El color de las estelas de un robot: el de su torso (su pintura).
+func _trail_color(index: int) -> Color:
+	var build := engine.mechs[index].build
+	return ShotFx.ammo_color(build.paint_of("torso")) if build != null else Color.WHITE
 
 
 ## Un movimiento es un salto si va mas lejos de lo que el mech anda o si

@@ -19,6 +19,32 @@ extends Node
 ## La carpeta de capturas se indica en la variable de entorno MECHFORGE_SHOTS.
 
 const AUTOPLAY_TIMEOUT_SECONDS := 180.0
+## Las capturas del hangar que lleva una prueba en vivo propia
+## (`--menu-shot=<nombre>`): su funcion aqui (salio de MainScreen).
+const SHOTS: Dictionary[String, String] = {
+	"inicio": "starter_test",
+	"ajustes": "settings_test",
+	"espada": "sword_test",
+	"evolucion": "evolution_test",
+	"racha": "streak_test",
+	"zona": "zone_test",
+	"estuche": "case_test",
+	"desarmado": "teardown_test",
+	"fases": "phases_test",
+	"observaciones": "observations_test",
+	"armeria": "armory_test",
+	"arbol": "tree_test",
+	"aspectos": "aspects_test",
+	"forja": "forge_test",
+	"hito": "milestone_test",
+	"exterminio": "exterminio_test",
+	"garaje": "garage_test",
+	"misiones": "missions_test",
+	"piloto": "pilot_test",
+	"vuelve": "returning_test",
+	"escudo": "shield_test",
+	"efectos": "effects_test",
+}
 
 var main: MainScreen
 var _shot_count: int = 0

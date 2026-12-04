@@ -891,3 +891,67 @@ func shield_test() -> void:
 				)
 			)
 	get_tree().quit(0)
+
+
+## Prueba en vivo del segundo bloque de efectos (`--menu-shot=efectos`,
+## OBS-052): en un combate libre parado en tu turno, un golpe de cada
+## elemento (esquirlas, brasas y calima, rayos), la embestida con su estela,
+## la materia oscura con el mundo a oscuras y su onda, y el KO completo.
+func effects_test() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var tier := ItemDef.Tier.EPIC
+	var spec := {
+		"mode": "free",
+		"player": "hibrido_quimera",
+		"items": main._library.specs["hibrido_quimera"]["items"].duplicate(true),
+		"name": "Prueba",
+		"enemy": "energia_tempestad",
+		"enemy_tier": tier,
+		"enemy_level": 10,
+		"player_tier": tier,
+		"player_level": 10,
+		"difficulty": 1,
+		"seed": 3,
+	}
+	main._start_battle(spec)
+	var battle := main._battle
+	battle.starter = 0
+	await get_tree().create_timer(2.5).timeout
+	var arena := battle._arena
+	for element in 3:
+		var tint := ShotFx.ammo_color(element)
+		arena.mechs[1].hit(0.4, tint)
+		arena.impact(1, "heavy", 0.4)
+		arena.element_hit(1, 0, element, "heavy", tint)
+		await get_tree().create_timer(0.1).timeout
+		await shot("golpe_%d_a" % element)
+		await get_tree().create_timer(0.2).timeout
+		await shot("golpe_%d_b" % element)
+		await get_tree().create_timer(0.9).timeout
+	var mover := arena.mechs[0]
+	var home := mover.position
+	var near := arena.mechs[1].position + Vector2(-ArenaView.CELL_WIDTH, 0.0)
+	Afterimage.trail(mover, ShotFx.ammo_color(1), 0.6, 5)
+	mover.dash_to(near, 0.6)
+	await get_tree().create_timer(0.5).timeout
+	await shot("estela")
+	await get_tree().create_timer(0.6).timeout
+	mover.move_to(home, 0.3)
+	await get_tree().create_timer(0.6).timeout
+	arena.dark_matter(0, 1, "canon", Color("b98cff"), 0.5)
+	await get_tree().create_timer(1.6).timeout
+	await shot("oscura_carga")
+	var shade_wait := 0.0
+	while shade_wait < 3.0 and mover.z_index > 0:
+		await get_tree().process_frame
+		shade_wait += get_process_delta_time()
+	await get_tree().create_timer(0.12).timeout
+	await shot("oscura_onda")
+	await get_tree().create_timer(0.25).timeout
+	await shot("oscura_onda_b")
+	await get_tree().create_timer(1.5).timeout
+	KoFx.play(arena, 1, 0.5)
+	for i in 6:
+		await get_tree().create_timer(0.35).timeout
+		await shot("ko_%d" % i)
+	get_tree().quit(0)

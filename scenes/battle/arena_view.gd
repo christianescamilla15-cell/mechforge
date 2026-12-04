@@ -12,6 +12,7 @@ signal cell_hovered(cell: int)
 const CELL_WIDTH := 230.0
 ## Ancho de un mech, en unidades del mundo, para lo que se dibuja sobre el.
 const MECH_WIDTH := 190.0
+const SHOCKWAVE := preload("res://scenes/battle/shockwave.gdshader")
 const CELL_HEIGHT := 46.0
 ## Distancia del suelo al borde inferior de la vista.
 const FLOOR_MARGIN := 58.0
@@ -153,6 +154,61 @@ func mech_rect(index: int) -> Rect2:
 	return Rect2(feet.x - width * 0.5, feet.y - height, width, height)
 
 
+## Lo que ocupa el cuerpo de un mech en coordenadas del mundo (sus pies en
+## el suelo y lo alto de su cuerpo), para los efectos que le salen de el.
+func body_rect(index: int) -> Rect2:
+	var view := mechs[index]
+	var height := maxf(view.body_height(), 60.0)
+	return Rect2(view.position.x - MECH_WIDTH * 0.5, view.position.y - height, MECH_WIDTH, height)
+
+
+## La capa de efectos (en coordenadas del mundo, por delante de los mechs).
+func fx_layer() -> Node2D:
+	return _fx
+
+
+## La camara se acerca de golpe y vuelve sola (el KO, el critico).
+func punch_zoom(factor: float) -> void:
+	_zoom *= factor
+
+
+## Lo que hace un golpe segun su elemento (OBS-052, segundo bloque):
+## esquirlas, brasas y calima o rayos (ElementBurst), mas fuerte cuanto mas
+## alto su tramo de impacto, saliendo lejos de quien pega.
+func element_hit(
+	target: int, actor: int, element: int, tier: String, color: Color, speed: float = 1.0
+) -> void:
+	var strength: float = {"light": 0.6, "medium": 0.85, "heavy": 1.2, "ultimate": 1.6}.get(
+		tier, 0.6
+	)
+	var away := mechs[target].position.x - mechs[actor].position.x
+	ElementBurst.spawn(_fx, mechs[target].hit_point(), element, strength, away, color, speed)
+
+
+## Onda de choque (OBS-052, la materia oscura): un anillo que se abre desde
+## `at` (en el mundo) y dobla lo que hay detras.
+func shockwave(at: Vector2, seconds: float) -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	var wave := ColorRect.new()
+	wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wave.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var made := ShaderMaterial.new()
+	made.shader = SHOCKWAVE
+	var local := _world.position + at * _zoom
+	made.set_shader_parameter("center", Vector2(local.x / size.x, local.y / size.y))
+	made.set_shader_parameter("aspect", size.x / size.y)
+	wave.material = made
+	add_child(wave)
+	move_child(wave, _world.get_index() + 1)
+	var grow := func(t: float) -> void:
+		made.set_shader_parameter("radius", 0.05 + 0.9 * t)
+		made.set_shader_parameter("amount", 0.035 * (1.0 - t))
+	var tween := wave.create_tween()
+	tween.tween_method(grow, 0.0, 1.0, seconds)
+	tween.tween_callback(wave.queue_free)
+
+
 ## Punto del suelo en el centro de una casilla, en coordenadas del mundo.
 func cell_point(cell: int) -> Vector2:
 	return Vector2((cell + 0.5) * CELL_WIDTH, 0.0)
@@ -273,7 +329,10 @@ func impact(target: int, tier: String, seconds: float) -> void:
 
 ## La ultima arma (GDD 2.10): la materia oscura sale del arma de pecho con su
 ## propia secuencia segun el tipo del arma: despliegue, carga, disparo y
-## explosion. Vuelve al llegar el golpe.
+## explosion. Vuelve al llegar el golpe. Con su "super flash" (OBS-052,
+## segundo bloque): mientras carga, el mundo se oscurece y solo queda a la
+## luz quien dispara; al llegar, un destello blanco, la onda de choque que
+## dobla la arena y las esquirlas.
 func dark_matter(actor: int, target: int, chest_type: String, color: Color, seconds: float) -> void:
 	var shooter := mechs[actor]
 	var deploying := shooter.deploy(seconds * 1.2)
@@ -282,6 +341,7 @@ func dark_matter(actor: int, target: int, chest_type: String, color: Color, seco
 		await deploying.finished
 	var from := shooter.muzzle_point(false, "chest")
 	var to := mechs[target].hit_point()
+	var shade := _dark_shade(shooter, seconds)
 	shake(3.0)
 	Sfx.rising("carga_oscura", seconds * 3.0)
 	await _shots.charge(from, color, seconds * 3.0, chest_type)
@@ -290,8 +350,36 @@ func dark_matter(actor: int, target: int, chest_type: String, color: Color, seco
 	if not ShotFx.is_known(shot):
 		shot = "materia_oscura"
 	await _shots.play(shot, from, to, color, seconds * 1.5)
+	_light_up(shade, shooter, seconds)
+	shockwave(to, seconds * 2.2)
 	explode(to, seconds * 2.0)
+	element_hit(target, actor, ItemDef.Element.PHYSICAL, "ultimate", color)
 	impact(target, "ultimate", seconds)
+
+
+## El mundo a oscuras mientras carga la materia oscura, con quien dispara y
+## su disparo por encima de la sombra.
+func _dark_shade(shooter: MechView, seconds: float) -> ColorRect:
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.0, 0.05, 0.0)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	move_child(shade, _world.get_index() + 1)
+	shooter.z_index = 2
+	_shots.z_index = 2
+	shade.create_tween().tween_property(shade, "color:a", 0.72, seconds * 0.6)
+	return shade
+
+
+## Llega el golpe: un destello blanco y la luz vuelve.
+func _light_up(shade: ColorRect, shooter: MechView, seconds: float) -> void:
+	shooter.z_index = 0
+	_shots.z_index = 0
+	shade.color = Color(1.0, 0.97, 0.92, 0.6)
+	var tween := shade.create_tween()
+	tween.tween_property(shade, "color", Color(1.0, 1.0, 1.0, 0.0), seconds * 0.45)
+	tween.tween_callback(shade.queue_free)
 
 
 ## Golpe cuerpo a cuerpo: el mech se lanza, su hoja (`slot`) da el tajo y,

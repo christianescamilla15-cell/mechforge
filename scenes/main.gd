@@ -20,31 +20,6 @@ const MENU_DIFFICULTIES: Array[BattleAI.Difficulty] = [
 const DIFFICULTY_IDS: Array[String] = ["EASY", "NORMAL", "HARD", "MASTER"]
 ## Desde este combate de la racha (0 es el primero) el rival cuenta como titan.
 const TITAN_STEP := 5
-## Las capturas del hangar que lleva una prueba en vivo propia
-## (`--menu-shot=<nombre>`): su funcion en LiveTest.
-const LIVE_SHOTS: Dictionary[String, String] = {
-	"inicio": "starter_test",
-	"ajustes": "settings_test",
-	"espada": "sword_test",
-	"evolucion": "evolution_test",
-	"racha": "streak_test",
-	"zona": "zone_test",
-	"estuche": "case_test",
-	"desarmado": "teardown_test",
-	"fases": "phases_test",
-	"observaciones": "observations_test",
-	"armeria": "armory_test",
-	"arbol": "tree_test",
-	"aspectos": "aspects_test",
-	"forja": "forge_test",
-	"hito": "milestone_test",
-	"exterminio": "exterminio_test",
-	"garaje": "garage_test",
-	"misiones": "missions_test",
-	"piloto": "pilot_test",
-	"vuelve": "returning_test",
-	"escudo": "shield_test",
-}
 
 var _rules := RulesConfig.new()
 var _stages := StageLibrary.load_file("res://data/stages.json")
@@ -261,8 +236,8 @@ func _ready() -> void:
 		elif _args["menu-shot"] == "taller":
 			_live_test().workshop_test(open_workshop())
 			return
-		elif LIVE_SHOTS.has(_args["menu-shot"]):
-			_live_test().call(LIVE_SHOTS[_args["menu-shot"]])
+		elif LiveTest.SHOTS.has(_args["menu-shot"]):
+			_live_test().call(LiveTest.SHOTS[_args["menu-shot"]])
 			return
 		# --channel=<canal>: el hangar en modo mision, en ese canal (campaign,
 		# arena o free). Se espera a que los rivales terminen de encenderse.

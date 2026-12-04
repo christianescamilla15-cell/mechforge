@@ -899,8 +899,18 @@ Animación por piezas (cada pieza es un sprite que se mueve, gira o se desplaza)
 | Dron | Disparo desde su posición |
 | Impactos | Destello, sacudida y chispas; en los golpes fuertes, sacudida de cámara y una pausa breve |
 | Estados | Brillo de calor creciente; vapor al enfriar; apagado (luces fuera, postura caída y humo); sin energía (parpadeo y arcos); daños visibles con poca vida. **Hecho el 2026-11-18** (pedido del usuario; scenes/battle/mech_wear.gd): con la vida por debajo del 75 % salen arañazos, del 50 % hollín y humo gris, y del 25 % humo negro, chispas y llamas; con la energía por debajo del 25 % saltan arcos eléctricos y las luces fallan. Los críticos también se ven: chispas en las piernas si está inmovilizado, el arma inutilizada apagada y echando humo, y arcos si está sobrecargado. Para revisarlo: `tools/clip.ps1 -Wear` |
-| Final | Explosión y piezas que saltan al ser destruido; pose de victoria |
+| Final | Explosión y piezas que saltan al ser destruido (hecho el 2026-12-04: el KO completo, abajo); pose de victoria |
 | Interfaz | Números flotantes, barras que se mueven con suavidad, cartel de turno, respuesta de los botones y transiciones entre pantallas |
+
+**Efectos de combate, segundo bloque (2026-12-04, OBS-052).** El primer bloque (2026-11-24) dio el ritmo: la pausa al golpear, el destello con shader, el «super flash» del crítico, la sacudida con ruido, las chispas a cuadros y el vapor. Este da lo que pasa en cada golpe y al final. Todo está dibujado por código, con contorno de tinta y a cuadros, y crece con el tramo del impacto (§2.10). Técnicas en `docs/reference/efectos-combate.md`, puntos 6, 7, 9 y 10.
+- **El golpe según su elemento** (`ElementBurst`), encima del impacto de cada arma, que sale del arma. Este sale de lo que recibe el golpe:
+  - **Físico:** esquirlas de blindaje y alguna tuerca que salen despedidas lejos de quien pega, giran y caen, con un canto del color del robot; y una media luna blanca, la abolladura.
+  - **Calor:** un resplandor, brasas que suben parpadeando y una calima que ondula lo que hay detrás (`heat_haze.gdshader`).
+  - **Energía:** rayos dentados con ramas que se redibujan a saltos (15 por segundo) y parpadean al final, con un destello azul.
+- **La materia oscura, con su «super flash»:** mientras carga, el mundo se oscurece y solo quedan a la luz quien dispara y su disparo. Al llegar, un destello blanco breve, una onda de choque que dobla la arena al pasar (`shockwave.gdshader`), las esquirlas y la explosión.
+- **El KO completo** (`KoFx`, `WreckDebris`). Tras la pausa larga del golpe final, el robot vencido cae a cámara lenta (3,6 pasos en vez de 2) y la cámara se acerca. Le revientan seis explosiones por el cuerpo, una tras otra, cada una con sus esquirlas. A mitad saltan los restos: planchas con una franja de su pintura, tuercas y cables, que giran, rebotan en el suelo y se quedan. Al final, una explosión grande con brasas y una columna de humo.
+- **Estelas fantasma** (`Afterimage`) al embestir (cinco), al saltar a dar un tajo o al moverse saltando (tres) y al teletransportarse (una al irse y otra al llegar). Son copias quietas del robot, del color de su torso, que se apagan enseguida.
+- Para verlo: `--menu-shot=efectos` (un golpe de cada elemento, la estela, la materia oscura y el KO, en un combate libre).
 
 **Movimiento, hecho el 2026-11-17** (pedido del usuario: andar, volar, levitar y retroceder como en el original). Las piernas, que el arte dibuja de una pieza y de lado, llevan un esqueleto 2D (scenes/battle/leg_rig.gd): muslo, espinilla y pie giran sobre cadera, rodilla y tobillo, y el dibujo se dobla como una malla sin cortes. Se dibuja una segunda pierna más oscura detrás, en fase opuesta. El pie de apoyo se queda en el suelo.
 - **Andar:** zancada con las dos piernas, polvo en cada paso; hacia atrás anda de espaldas mirando al rival y se echa hacia atrás.
