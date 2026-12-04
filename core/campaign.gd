@@ -80,6 +80,8 @@ var exterminio: Dictionary = {
 ## y un arma de arena del rango "rank" (los dos segun cuantos van; el ultimo
 ## se repite).
 var exterminio_champions: Dictionary = {"every": 0, "points": [], "rank": [], "difficulty": ""}
+## El combate por parejas (OBS-059): sus reglas y lo que paga.
+var pairs := PairsLeague.new()
 var errors: Array[String] = []
 
 
@@ -105,6 +107,7 @@ static func load_file(path: String, library: BuildLibrary) -> Campaign:
 		else:
 			campaign.errors.append("falta el precio de la proteccion '%s'" % kind)
 	campaign._load_streak(parsed.get("arena_streak"))
+	campaign.pairs = PairsLeague.from_dict(parsed.get("pairs", {}))
 	var ramp: Variant = parsed.get("exterminio", {})
 	if ramp is Dictionary:
 		for key: String in campaign.exterminio:
@@ -769,9 +772,11 @@ func finish_fight(
 		var boost := streak_xp(int(out["step"])) if mode == "arena" and won else 1.0
 		if mode == "exterminio" and won:
 			boost = exterminio_xp(int(out["wave"]))
+		if mode == "pairs" and won:
+			boost = float(pairs.boost(int(out["step"]))["xp"])
 		# El arbol (rama Botin, OBS-051): mas experiencia en la arena (y en
 		# el Exterminio, que es de la arena).
-		if mode in ["arena", "exterminio"]:
+		if mode in ["arena", "exterminio", "pairs"]:
 			boost *= 1.0 + float(bonus.get("arena_xp", 0.0))
 		out["xp"] = roundi(progression.xp_for(kind) * boost)
 		profile.xp += out["xp"]
@@ -863,6 +868,8 @@ func _settle(
 		return _settle_arena(profile, shop, won, mult, out, bonus)
 	if mode == "exterminio":
 		return _settle_exterminio(profile, shop, won, mult, out, bonus)
+	if mode == "pairs":
+		return pairs.settle(profile, shop, won, mult, out, bonus)
 	if mode != "campaign" or profile.zone >= zone_count():
 		out["gold"] = profile.earn(shop, "arena_win" if won else "arena_loss", mult)
 		return out

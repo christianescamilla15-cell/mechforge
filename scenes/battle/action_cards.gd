@@ -28,6 +28,16 @@ func uses_left_for(action: BattleAction) -> int:
 	return slots[key].uses_left if slots.has(key) else -1
 
 
+## Quien entraria con el relevo y como esta (combate por parejas).
+func _relay_line() -> String:
+	var team := screen.engine.bench
+	if team == null or team.living(screen.player) < 0:
+		return Txt.t("card_relay_none")
+	var waiting: BattleMech = team.reserves[screen.player][team.living(screen.player)]
+	var health := roundi(100.0 * waiting.health / maxf(1.0, waiting.max_health))
+	return Txt.t("card_relay", [screen.reserve_name(screen.player, waiting.roster), health])
+
+
 static func slot_of(action: BattleAction) -> String:
 	match action.type:
 		BattleAction.Type.WEAPON:
@@ -75,6 +85,9 @@ func card_for(action: BattleAction) -> Dictionary:
 			lines.append([Txt.t("card_ultimate", [shots]), RuleFx.COLOR_ULT])
 		BattleAction.Type.STOMP:
 			title = Txt.t("stomp")
+		BattleAction.Type.RELAY:
+			title = Txt.t("relay")
+			lines.append([_relay_line(), BattleScreen.COLOR_COOL])
 		_:
 			title = def.display_name if def != null else ""
 	var my_turn := screen.engine.turn == screen.player and not screen.engine.is_over()

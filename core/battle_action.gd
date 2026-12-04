@@ -4,7 +4,10 @@ extends RefCounted
 
 ## SHIELD, REPAIR y DARK_MATTER son habilidades del arbol (SkillTree).
 ## ULTIMATE es la andanada del medidor de definitiva (UltimateConfig, OBS-055).
-enum Type {WALK, STOMP, WEAPON, COOL, CHARGE, TELEPORT, HOOK, SHIELD, REPAIR, DARK_MATTER, ULTIMATE}
+## RELAY, el relevo del combate por parejas (TeamBench, OBS-059).
+enum Type {
+	WALK, STOMP, WEAPON, COOL, CHARGE, TELEPORT, HOOK, SHIELD, REPAIR, DARK_MATTER, ULTIMATE, RELAY
+}
 
 var type: Type
 ## Hueco del arma para WEAPON ("side0", "side1", "top0"...).
@@ -45,6 +48,11 @@ static func teleport(to: int) -> BattleAction:
 
 static func hook() -> BattleAction:
 	return BattleAction.new(Type.HOOK)
+
+
+## Relevo (combate por parejas): entra el robot que espera.
+static func relay() -> BattleAction:
+	return BattleAction.new(Type.RELAY)
 
 
 ## Escudo de energia: absorbe el siguiente golpe.

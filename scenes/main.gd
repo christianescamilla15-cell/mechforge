@@ -428,6 +428,8 @@ func mission_state(channel: String = "campaign") -> Dictionary:
 				state = _brief.arena_state(_profile, _arena_seed, power, gear)
 			else:
 				state = _brief.exterminio_state(_profile, _arena_seed, power, gear)
+		"pairs":
+			state = PairsSetup.state(self)
 		"free":
 			state = _brief.free_state(_last)
 		_:
@@ -438,6 +440,7 @@ func mission_state(channel: String = "campaign") -> Dictionary:
 	state["locks"] = {
 		"arena": _campaign.mode_locked(_profile, "arena"),
 		"exterminio": _campaign.mode_locked(_profile, "exterminio"),
+		"pairs": _campaign.mode_locked(_profile, "pairs"),
 		"free": _campaign.mode_locked(_profile, "free"),
 	}
 	state["record"] = Txt.t(
@@ -457,6 +460,8 @@ func start_mission(channel: String) -> void:
 			_on_arena_pressed()
 		"exterminio":
 			_on_exterminio_pressed()
+		"pairs":
+			PairsSetup.launch(self)
 		"free":
 			_on_free_pressed()
 		_:
@@ -726,81 +731,29 @@ func _start_battle(spec: Dictionary) -> void:
 	if rewarded:
 		_battle.finished.connect(_on_battle_finished)
 	add_child(_battle)
-	var player_build: MechBuild
-	if rewarded:
-		player_build = _catalog.make_build(
-			spec["items"], _rules, ItemDef.Tier.COMMON, 0, _profile.parts
-		)
-		_progression.apply_locks(player_build, _player_level())
-		player_build.skills = _skills.effects_for(_profile.skills)
-		_styles.add_effects(_profile.style, player_build.skills)
-	else:
-		var player_tier: ItemDef.Tier = spec["player_tier"]
-		player_build = _catalog.make_build(spec["items"], _rules, player_tier, spec["player_level"])
-		# Tambien en el combate libre el mech lleva las habilidades del jugador
-		# y lo que da su tipo de robot.
-		player_build.skills = _skills.effects_for(_profile.skills)
-		_styles.add_effects(_profile.style, player_build.skills)
-		# Y su nucleo ampliado, que es parte del robot: sin el, el arma de
-		# pecho lo sobrecargaria.
-		player_build.upgrades = ArenaUpgrades.new()
-		player_build.upgrades.core = _shop.upgrades_for(_profile.shop_levels).core
-	# Las mejoras de la armeria y los prototipos del especialista solo cuentan
-	# para el mech del jugador.
-	if rewarded:
-		player_build.upgrades = _shop.upgrades_for(_profile.shop_levels)
-		_prototypes.apply(player_build, _profile)
-		_gear.apply_build(player_build, _profile, _tree.effects_for(_profile.tree))
-		_aspects.apply_build(player_build, _profile.aspects)
-		_apply_tree(player_build, boss or int(spec.get("streak", -1)) >= TITAN_STEP)
-		# El rival lleva su kit (OBS-057), no un plus: ni el de antes ni A6.
-		spec["enemy_extra"] = 0.0
-		if spec.has("fight"):
-			spec["enemy_edge"] = 0.0
-		# Las mejoras de campo que eligio en la oleada (OBS-057).
-		if spec["mode"] == "exterminio":
-			_field.apply(player_build, _profile.exterminio_field)
-		elif spec["mode"] == "arena":
-			_field.apply(player_build, _profile.arena_field)
-	var enemy_build := _library.make(
+	var player_build := BattleSetup.player(self, spec, spec["items"], rewarded, boss)
+	var dressed := BattleSetup.rival(
+		self,
+		spec,
 		spec["enemy"],
-		_catalog,
-		_rules,
 		spec["enemy_tier"],
 		spec["enemy_level"],
-		_chassis,
-		{},
-		spec.get("enemy_loadout", {})
+		spec.get("enemy_loadout", {}),
+		spec.get("fight", {}),
+		int(spec.get("field_seed", 0))
 	)
-	# En la campana y la arena los rivales llevan la armeria del Orden.
-	if spec.has("zone"):
-		var edge := float(spec.get("enemy_edge", 0.0))
-		var extra := float(spec.get("enemy_extra", 0.0))
-		enemy_build.upgrades = _campaign.fight_upgrades(spec["zone"], _shop, edge, extra)
-	# Los jefes del Orden llevan su entrenamiento (GDD 9.3).
-	var trained := _skills.spread(int(spec.get("enemy_skills", 0)))
-	enemy_build.skills = _skills.effects_for(trained)
-	# Su cuerpo propio, si su combate se lo da (OBS-011).
-	enemy_build.body = str(spec.get("enemy_body", ""))
-	# Y los rivales normales, sus habilidades (el escudo, la reparacion).
-	enemy_build.skills.add(spec.get("enemy_kits", {}))
-	# El de la racha y el Exterminio, su kit y sus mejoras de campo (OBS-057).
+	var enemy_build: MechBuild = dressed["build"]
 	if spec.has("fight"):
-		var armory := _campaign.enemy_armory(spec["zone"])
-		var seed_value := int(spec.get("field_seed", 0))
-		spec["rival_outfit"] = _rival_gear.outfit(
-			enemy_build, spec["fight"], _profile, armory, _field, seed_value
-		)
+		spec["rival_outfit"] = dressed["outfit"]
+	# Por parejas (OBS-059): los que esperan de cada lado.
+	if spec.has("partner"):
+		PairsSetup.dress_battle(self, spec, _battle)
 	_battle.terrain = _terrain if _terrain.enabled_for(spec["mode"]) else null
 	_battle.keep_buffs = spec["mode"] == "exterminio" or spec.has("robot_tag")
 	_battle.states = _states if _states.enabled_for(spec["mode"]) else null
 	_battle.ultimate = _ultimate if _ultimate.enabled_for(spec["mode"]) else null
-	# El piloto (OBS-024): lo que dan sus habilidades, y sus reflejos contra
-	# los del rival deciden quien empieza.
-	player_build.skills.add(_pilots.effects(PilotBook.levels(_profile)))
-	player_build.pilot = _pilots.name_of(_profile)
+	# Los reflejos de los pilotos (OBS-024) deciden quien empieza.
 	var rival: Dictionary = spec.get("rival_outfit", {}).get("pilot", {})
-	enemy_build.pilot = str(rival.get("name", _pilots.callsign(int(spec["seed"]))))
 	if rival.has("name"):
 		_battle.names[1] = _battle.names[1].replace(Txt.t("rival"), MissionBrief.called(rival))
 	var first := RandomNumberGenerator.new()
@@ -838,6 +791,9 @@ func _on_rematch() -> void:
 		return
 	if _spec["mode"] == "exterminio":
 		_on_exterminio_pressed()
+		return
+	if _spec["mode"] == "pairs":
+		PairsSetup.launch(self)
 		return
 	_spec["seed"] = randi()
 	_start_battle(_spec)
@@ -904,6 +860,8 @@ func _on_battle_finished(player_won: bool) -> void:
 		_show_choices(_notes.arena(result, _profile, _player_level(), _last_result), prize)
 	elif _spec["mode"] == "exterminio":
 		_show_choices(_notes.exterminio(result, _player_level()), prize)
+	elif _spec["mode"] == "pairs":
+		_show_choices(_notes.pairs(result, _player_level()), prize)
 	# Entre robots (OBS-057, OBS-058): una de tres mejoras de campo.
 	var labels: Array[String] = []
 	for pick in _offers:

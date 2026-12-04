@@ -4,5 +4,5 @@
   "burn": {"element": "HEAT", "turns": 2, "max": 3, "heat": 0.05},
   "corrosion": {"element": "PHYSICAL", "turns": 2, "max": 3, "damage": 0.06},
   "static": {"element": "ENERGY", "turns": 2, "max": 3},
-  "modes": ["campaign", "arena", "exterminio", "free"]
+  "modes": ["campaign", "arena", "exterminio", "pairs", "free"]
 }

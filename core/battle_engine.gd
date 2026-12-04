@@ -4,6 +4,14 @@ extends RefCounted
 ## muta el estado y deja un registro de eventos. Todo el azar sale de un RNG
 ## con semilla, asi que semilla + acciones reproducen el combate exacto.
 
+## Lo que se juzga con _why_no_skill: las habilidades del arbol y el relevo.
+const SKILL_ACTIONS: Array[BattleAction.Type] = [
+	BattleAction.Type.SHIELD,
+	BattleAction.Type.REPAIR,
+	BattleAction.Type.DARK_MATTER,
+	BattleAction.Type.RELAY,
+]
+
 var rules: RulesConfig
 var mechs: Array[BattleMech] = []
 ## Indice (0 o 1) del mech que tiene el turno.
@@ -37,6 +45,8 @@ var terrain_config: TerrainConfig
 ## definitiva (ultimate; null si el combate no la lleva).
 var extra_rules: Array[ArenaRule] = []
 var ultimate: UltimateConfig
+## Combate por parejas (OBS-059, TeamBench): los que esperan; null, 1 contra 1.
+var bench: TeamBench
 var _rng := RandomNumberGenerator.new()
 var _first_turn := true
 ## Las copias que usa la IA para probar jugadas no hacen caer bonificaciones.
@@ -95,6 +105,7 @@ func clone(for_search: bool = true) -> BattleEngine:
 	copy.terrain_config = terrain_config
 	copy.extra_rules = extra_rules.duplicate()
 	copy.ultimate = ultimate
+	copy.bench = bench.clone() if bench != null else null
 	if for_search:
 		copy.logging = false
 		copy.fixed_roll = 0.5
@@ -218,6 +229,8 @@ func why_illegal(action: BattleAction) -> String:
 		return "sin acciones"
 	var me := attacker()
 	var foe := defender()
+	if action.type in SKILL_ACTIONS:
+		return _why_no_skill(action, me, foe)
 	match action.type:
 		BattleAction.Type.COOL:
 			return ""
@@ -242,16 +255,17 @@ func why_illegal(action: BattleAction) -> String:
 			if not (action.position in teleportable_positions()):
 				return "casilla ocupada o fuera de la arena"
 			return ""
-		BattleAction.Type.SHIELD, BattleAction.Type.REPAIR, BattleAction.Type.DARK_MATTER:
-			return _why_no_skill(action, me, foe)
 		BattleAction.Type.ULTIMATE:
 			return ultimate.why_not(me) if ultimate != null else "sin definitiva"
 	return "accion desconocida"
 
 
-## Habilidades del arbol: escudo, reparacion y materia oscura.
+## Habilidades del arbol: escudo, reparacion y materia oscura; y el relevo
+## del combate por parejas (TeamBench).
 func _why_no_skill(action: BattleAction, me: BattleMech, foe: BattleMech) -> String:
 	match action.type:
+		BattleAction.Type.RELAY:
+			return bench.why_not(self) if bench != null else "sin relevo"
 		BattleAction.Type.SHIELD:
 			return "" if me.kits_left("shield") > 0 else "no le quedan escudos"
 		BattleAction.Type.REPAIR:
@@ -300,6 +314,7 @@ func legal_actions() -> Array[BattleAction]:
 		BattleAction.repair(),
 		BattleAction.dark_matter(),
 		BattleAction.ultimate(),
+		BattleAction.relay(),
 	]:
 		if why_illegal(kind) == "":
 			out.append(kind)
@@ -418,6 +433,8 @@ func apply(action: BattleAction) -> String:
 			_log("repair_kit", {"amount": healed})
 		BattleAction.Type.ULTIMATE:
 			ultimate.fire(self, me, foe)
+		BattleAction.Type.RELAY:
+			bench.relay(self, turn, false)
 		BattleAction.Type.DARK_MATTER:
 			me.kits["dark_matter"] -= 1
 			var blast := _dark_matter_damage(me, foe)
@@ -444,6 +461,8 @@ func _begin_turn() -> void:
 	var me := attacker()
 	var foe := defender()
 	turn_number += 1
+	if bench != null:
+		bench.rest(turn)
 	_maybe_spawn_drop()
 	for slot: BattleMech.Slot in me.slots.values():
 		slot.used_this_turn = false
@@ -929,6 +948,9 @@ func _slot_key(action: BattleAction) -> String:
 
 
 func _check_winner() -> bool:
+	# Por parejas (OBS-059): si cae uno y le queda relevo, entra el otro.
+	if bench != null:
+		bench.replace_fallen(self)
 	var a := mechs[0].health
 	var b := mechs[1].health
 	if a > 0 and b > 0:

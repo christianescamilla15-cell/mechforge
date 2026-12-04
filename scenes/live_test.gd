@@ -47,6 +47,7 @@ const SHOTS: Dictionary[String, String] = {
 	"piernas": "legs_test",
 	"ruedas": "rolling_test",
 	"salir": "exit_test",
+	"parejas": "pairs_test",
 }
 
 var main: MainScreen

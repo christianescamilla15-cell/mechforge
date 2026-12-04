@@ -63,6 +63,10 @@ var arena_field: Array[Dictionary] = []
 ## combate a medias (cerrar el juego en mitad cuenta como perder).
 var exterminio_wave: int = 0
 var exterminio_best: int = 0
+## Combate por parejas (OBS-059): las parejas ganadas seguidas (perder vuelve
+## a 0) y el record, que no se pierde.
+var pairs_streak: int = 0
+var pairs_best: int = 0
 var exterminio_live: bool = false
 ## Robots ya tumbados de la oleada en curso (OBS-055: cada oleada son
 ## varios seguidos, sin reparar entre uno y otro).
@@ -258,6 +262,7 @@ func end_run() -> void:
 	arena_robot = 0
 	arena_field.clear()
 	exterminio_wave = 0
+	pairs_streak = 0
 	exterminio_live = false
 	exterminio_robot = 0
 	exterminio_field.clear()
@@ -535,6 +540,8 @@ func to_dict() -> Dictionary:
 		"arena_live": arena_live,
 		"exterminio_wave": exterminio_wave,
 		"exterminio_best": exterminio_best,
+		"pairs_streak": pairs_streak,
+		"pairs_best": pairs_best,
 		"exterminio_live": exterminio_live,
 		"exterminio_robot": exterminio_robot,
 		"exterminio_field": exterminio_field.duplicate(true),
@@ -580,6 +587,8 @@ static func from_dict(data: Dictionary) -> PlayerProfile:
 	profile.arena_live = bool(data.get("arena_live", false))
 	profile.exterminio_wave = maxi(0, int(data.get("exterminio_wave", 0)))
 	profile.exterminio_best = maxi(0, int(data.get("exterminio_best", 0)))
+	profile.pairs_streak = maxi(0, int(data.get("pairs_streak", 0)))
+	profile.pairs_best = maxi(0, int(data.get("pairs_best", 0)))
 	profile.exterminio_live = bool(data.get("exterminio_live", false))
 	profile.exterminio_robot = maxi(0, int(data.get("exterminio_robot", 0)))
 	profile.arena_robot = maxi(0, int(data.get("arena_robot", 0)))

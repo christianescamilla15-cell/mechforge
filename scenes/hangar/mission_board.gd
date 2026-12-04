@@ -31,6 +31,7 @@ const TAB_KEYS := {
 	"campaign": "mission_tab_campaign",
 	"arena": "mission_tab_arena",
 	"exterminio": "mission_tab_exterminio",
+	"pairs": "mission_tab_pairs",
 	"free": "mission_tab_free",
 }
 

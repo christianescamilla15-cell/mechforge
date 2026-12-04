@@ -115,11 +115,7 @@ func evaluate(e: BattleEngine, me: int) -> float:
 	var per_turn := float(e.rules.actions_per_turn)
 
 	# El temperamento (AIConfig): cuanto pesa cada cosa para este rival.
-	var score := (
-		# Con el manto de plasma (OBS-041): la vida que le queda contandolo.
-		config.guard * _ratio(mine.toughness(), mine.max_toughness())
-		- config.aggression * _ratio(foe.toughness(), foe.max_toughness())
-	)
+	var score := config.guard * _team_bar(e, me) - config.aggression * _team_bar(e, 1 - me)
 
 	# Acciones que el calor ya le quito al rival en el turno que empieza.
 	if e.turn == me:
@@ -174,7 +170,10 @@ func _cell_terms(e: BattleEngine, mech: BattleMech, strike: float, against: floa
 	var config_t := e.terrain_config
 	match e.terrain_at(mech.position):
 		"repair":
-			return Vector2(config_t.value("repair", "heal"), 0.0)
+			# Solo vale lo que le falta: con la vida llena, quedarse ahi no da
+			# nada (dos robots acampando en las suyas no se acercaban nunca).
+			var missing := 1.0 - float(mech.health) / maxf(1.0, mech.max_health)
+			return Vector2(minf(config_t.value("repair", "heal"), missing), 0.0)
 		"cover":
 			var per_turn := float(e.rules.actions_per_turn)
 			return Vector2(config_t.value("cover", "cut") * against * per_turn * 0.5, 0.0)
@@ -225,7 +224,7 @@ func _race_value(e: BattleEngine, me: int) -> float:
 	var per_turn := float(e.rules.actions_per_turn)
 	var distance := absi(mine.position - foe.position)
 	# Lo que pesa en su barra: lo que le queda y lo que el rival no le quitara.
-	var my_bar := config.guard * _ratio(mine.toughness(), mine.max_toughness())
+	var my_bar := config.guard * _team_bar(e, me)
 	if e.turn == me:
 		my_bar += config.pressure * (foe_strike * per_turn + _assist_strike(foe, mine, 1 - me))
 	else:
@@ -243,7 +242,7 @@ func _race_value(e: BattleEngine, me: int) -> float:
 	my_bar += config.repair_hold * _repair_worth(mine)
 	my_bar += config.evasion * config.position_discount * foe_strike * (1.0 - _reach(foe, distance))
 	# Lo que pesa en la del rival: lo que le queda y lo que el no le quitara.
-	var foe_bar := config.aggression * _ratio(foe.toughness(), foe.max_toughness())
+	var foe_bar := config.aggression * _team_bar(e, 1 - me)
 	foe_bar += config.caution * config.heat_discount * my_strike * _ratio(mine.heat, mine.cooling)
 	foe_bar += (
 		config.caution
@@ -387,6 +386,16 @@ func _taste(action: BattleAction) -> float:
 
 func _turn_ended(after: BattleEngine, before: BattleEngine) -> bool:
 	return after.is_over() or after.turn_number != before.turn_number
+
+
+## Lo que le queda a un lado, de 0 a 1: su robot y, por parejas (OBS-059,
+## TeamBench), tambien el que espera. Asi relevar no parece curarse, y tumbar
+## al que pelea vale lo que le quedaba.
+func _team_bar(e: BattleEngine, side: int) -> float:
+	if e.bench == null:
+		return _ratio(e.mechs[side].toughness(), e.mechs[side].max_toughness())
+	var team := e.bench.team_toughness(e, side)
+	return _ratio(team.x, team.y)
 
 
 ## Lo que parara del siguiente golpe el escudo que se compra (OBS-022), en

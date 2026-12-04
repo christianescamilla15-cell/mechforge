@@ -156,3 +156,37 @@ func _draw_break() -> void:
 			var a := angle + TAU * k / 3.0
 			points.append(at + Vector2(cos(a), sin(a) * 0.6) * r)
 		draw_colored_polygon(points, Color(color.lightened(0.3), _burst))
+
+
+## La pared de un robot de la pantalla de combate (la crea la primera vez),
+## del color de su escudo, con su vista (MechView) como padre; null si no
+## lleva. Salio de BattleScreen.
+static func of(screen: BattleScreen, index: int) -> GuardField:
+	if int(screen._state[index].get("guard_max", 0)) <= 0:
+		return null
+	var view := screen._arena.mechs[index]
+	var field := view.get_node_or_null("Escudo") as GuardField
+	if field == null:
+		field = GuardField.new()
+		field.name = "Escudo"
+		var build := view.build if view.build != null else screen.engine.mechs[index].build
+		field.color = ShotFx.ammo_color(build.paint_of("shield"))
+		view.add_child(field)
+	field.height = view.body_height() / maxf(absf(view.scale.y), 0.01)
+	return field
+
+
+## El escudo para un golpe (el evento `entry` sobre el robot `target`): lo
+## que paro, en su color, y la pared que tiembla; si se rompe, estalla.
+static func on_hit(screen: BattleScreen, entry: Dictionary, target: int) -> void:
+	Sfx.play("escudo")
+	var field := of(screen, target)
+	var tint := field.color if field != null else BattleScreen.COLOR_COOL
+	var cell: int = screen._state[target]["pos"]
+	screen._arena.float_text(cell, Txt.t("guard_hit", [int(entry["guard"])]), tint)
+	if field == null:
+		return
+	if entry.get("guard_broken", false):
+		field.burst()
+	else:
+		field.flash()

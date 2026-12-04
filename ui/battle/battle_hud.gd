@@ -45,6 +45,9 @@ var player: int = 0
 ## Tarjeta de una accion: Callable(action) -> {"title", "lines": [[texto,
 ## color], ...]}. La arma la pantalla de combate con lo que sabe el motor.
 var card_for: Callable
+## Combate por parejas (OBS-059): el que espera de cada lado, {"name",
+## "health", "heat", "energy"} (vacio, sin el); se ve en su esquina.
+var bench: Array[Dictionary] = [{}, {}]
 
 ## Una entrada por accion: {"action", "def" (su pieza, o null), "glyph" (el
 ## simbolo de las que no tienen pieza), "weapon" (si es un arma)}.
@@ -89,8 +92,9 @@ func _process(delta: float) -> void:
 
 
 ## Las acciones del mech del jugador, en el orden del abanico: sus armas y,
-## despues, el pisoton, los especiales, las habilidades y enfriar.
-func build_for(mech: BattleMech) -> void:
+## despues, el pisoton, los especiales, las habilidades, el relevo (por
+## parejas, con `team`) y enfriar.
+func build_for(mech: BattleMech, team: TeamBench = null) -> void:
 	_entries.clear()
 	for key in mech.weapon_keys():
 		_add(BattleAction.weapon(key), mech.slots[key].def, "", true)
@@ -110,6 +114,8 @@ func build_for(mech: BattleMech) -> void:
 		_add(BattleAction.dark_matter(), null, "dark")
 	if mech.ult_enabled:
 		_add(BattleAction.ultimate(), null, "ultimate")
+	if team != null and not (team.reserves[player] as Array).is_empty():
+		_add(BattleAction.relay(), null, "relay")
 	_add(BattleAction.cool(), null, "cool")
 	_reasons.resize(_entries.size())
 	_reasons.fill(" ")
@@ -304,6 +310,8 @@ func _draw() -> void:
 		return
 	for i in _vitals.size():
 		_draw_vitals(i)
+	for side in bench.size():
+		_draw_bench(side)
 	if _open > 0.01:
 		_draw_fan()
 	if not _banner.is_empty():
@@ -445,6 +453,15 @@ func _draw_glyph(glyph: String, mid: Vector2, r: float, color: Color) -> void:
 				var reach := r * (1.2 if ray % 2 == 0 else 0.7)
 				draw_line(mid, mid + Vector2.from_angle(angle) * reach, color, 2.5)
 			draw_circle(mid, r * 0.35, color)
+		"relay":
+			# Dos flechas que se cruzan: uno sale y otro entra.
+			for side: float in [-1.0, 1.0]:
+				var y := mid.y + side * r * 0.45
+				var tip := mid + Vector2(side * r, side * r * 0.45)
+				draw_line(Vector2(mid.x - side * r, y), tip, color, 2.5)
+				var back := Vector2(-side * r * 0.4, 0.0)
+				draw_line(tip, tip + back + Vector2(0, -r * 0.35), color, 2.5)
+				draw_line(tip, tip + back + Vector2(0, r * 0.35), color, 2.5)
 		"repair":
 			draw_rect(Rect2(mid - Vector2(r * 0.3, r), Vector2(r * 0.6, r * 2.0)), color)
 			draw_rect(Rect2(mid - Vector2(r, r * 0.3), Vector2(r * 2.0, r * 0.6)), color)
@@ -459,6 +476,39 @@ func _draw_glyph(glyph: String, mid: Vector2, r: float, color: Color) -> void:
 			for k in 3:
 				var arm := Vector2.from_angle(PI * k / 3.0) * r * 1.15
 				draw_line(mid - arm, mid + arm, color, 2.0)
+
+
+## El que espera de un lado (combate por parejas, OBS-059), en su esquina de
+## arriba (abajo pisaba las casillas): su nombre y sus tres rayitas, apagado
+## si ya cayo.
+func _draw_bench(side: int) -> void:
+	var row: Dictionary = bench[side]
+	if row.is_empty():
+		return
+	var width := 230.0
+	var x := 16.0 if side == player else size.x - width - 16.0
+	var at := Vector2(x, 16.0)
+	var alive := float(row["health"]) > 0.0
+	var alpha := 0.9 if alive else 0.45
+	draw_rect(Rect2(at, Vector2(width, 50.0)), Color(0.02, 0.04, 0.07, 0.7 * alpha))
+	draw_rect(Rect2(at, Vector2(width, 50.0)), Color(1, 1, 1, 0.15 * alpha), false, 1.0)
+	var label := Txt.t("bench_label", [str(row["name"])])
+	draw_string(
+		_font,
+		at + Vector2(8, 16),
+		label,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		width - 16,
+		12,
+		Color(MUTED, alpha)
+	)
+	var bars := [[HEALTH, "health"], [HEAT, "heat"], [ENERGY, "energy"]]
+	for i in bars.size():
+		var y := at.y + 24.0 + i * 8.0
+		var full := Rect2(Vector2(at.x + 8.0, y), Vector2(width - 16.0, 4.0))
+		draw_rect(full, Color(1, 1, 1, 0.1 * alpha))
+		var share := clampf(float(row[bars[i][1]]), 0.0, 1.0)
+		draw_rect(Rect2(full.position, Vector2(full.size.x * share, 4.0)), Color(bars[i][0], alpha))
 
 
 ## La tarjeta de la accion bajo el raton: su nombre y, en pequeno, su dano,

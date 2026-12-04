@@ -22,7 +22,7 @@ extends RefCounted
 ##   (clase, nivel y dificultad), "traits" (como pelea: "Agresivo · con
 ##   escudo"; "" si nada), "temper" (su caracter, "" si no tiene), "kits"}.
 
-const CHANNELS: Array[String] = ["campaign", "arena", "exterminio", "free"]
+const CHANNELS: Array[String] = ["campaign", "arena", "exterminio", "pairs", "free"]
 ## Rivales de la campana que se ven en fila: el que toca y los siguientes.
 const ROW_SIZE := 4
 const DIFFICULTY_KEYS: Array[String] = [
@@ -209,6 +209,43 @@ func exterminio_state(
 	# final (OBS-057).
 	state["lines"] = with_rival(lines, rivals[0])
 	state["warning"] = Txt.t("mission_exterminio_warning")
+	return state
+
+
+## El combate por parejas (OBS-059): los dos rivales (`fights`, de
+## PairsLeague.fight; la misma semilla da los mismos), tu compañero
+## (`partner`, su nombre y si es prestado), las parejas ganadas seguidas, el
+## record y lo que paga.
+func pairs_state(
+	profile: PlayerProfile, seed_value: int, fights: Array[Dictionary], partner: Dictionary
+) -> Dictionary:
+	var state := _blank("pairs")
+	var zone := mini(profile.zone, campaign.zone_count() - 1)
+	var streak := profile.pairs_streak
+	state["zone_line"] = Txt.t("mission_zone", [zone + 1, campaign.zone_name(zone)])
+	state["title"] = Txt.t("pairs_title", [streak + 1])
+	var rivals: Array[Dictionary] = []
+	for i in fights.size():
+		rivals.append(rival(fights[i], campaign.tier_of(zone)))
+		_outfit(rivals[i], fights[i], profile, zone, seed_value + i)
+	state["rivals"] = rivals
+	var pay := shop.reward("arena_win") * campaign.reward_mult(profile.zone)
+	pay = roundi(pay * float(campaign.pairs.boost(streak)["gold"]))
+	var mate := str(partner.get("name", ""))
+	var lines: Array[String] = [
+		Txt.t("mission_pairs_info"),
+		Txt.t(
+			"mission_pairs_loaned" if bool(partner.get("loaned", false)) else "mission_pairs_mate",
+			[mate]
+		),
+		(
+			Txt.t("mission_pairs_best", [profile.pairs_best, pay])
+			if profile.pairs_best > 0
+			else Txt.t("mission_pairs_first", [pay])
+		),
+	]
+	state["lines"] = with_rival(lines, rivals[0])
+	state["warning"] = Txt.t("mission_pairs_warning")
 	return state
 
 

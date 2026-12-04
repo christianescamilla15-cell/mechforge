@@ -107,14 +107,20 @@ func test_empujado_a_la_trampa() -> void:
 
 
 ## La IA ve el terreno: estar en lava es peor y en reparacion mejor que en
-## una casilla normal; sin terreno, nada cambia.
+## una casilla normal (si le falta vida: con la vida llena no da nada, y dos
+## robots acampaban en las suyas sin acercarse, OBS-059); sin terreno, nada
+## cambia.
 func test_la_ia_valora_la_casilla() -> void:
 	var ai := BattleAI.new(BattleAI.Difficulty.HARD)
 	var plain := _engine(Fx.build([Fx.gun()]), Fx.build([Fx.gun()]), {})
 	var lava := _engine(Fx.build([Fx.gun()]), Fx.build([Fx.gun()]), {4: "lava"})
 	var repair := _engine(Fx.build([Fx.gun()]), Fx.build([Fx.gun()]), {4: "repair"})
 	assert_lt(ai.evaluate(lava, 0), ai.evaluate(plain, 0))
-	assert_gt(ai.evaluate(repair, 0), ai.evaluate(plain, 0))
+	assert_almost_eq(ai.evaluate(repair, 0), ai.evaluate(plain, 0), 0.000001, "vida llena")
+	for engine in [plain, repair]:
+		engine.mechs[0].health = 700
+	assert_gt(ai.evaluate(repair, 0), ai.evaluate(plain, 0), "le falta vida")
+	plain.mechs[0].health = plain.mechs[0].max_health
 	var bare := Fx.engine(Fx.build([Fx.gun()]), Fx.build([Fx.gun()]))
 	assert_eq(bare.terrain_at(4), "")
 	assert_almost_eq(ai.evaluate(bare, 0), ai.evaluate(plain, 0), 0.000001)

@@ -753,6 +753,34 @@ Hecho el 2026-11-16 y ajustado el 2026-11-17 (core/arena_shop.gd, core/player_pr
 - Ganar los 10 seguidos y al jefe sin perder ni uno: 1 % de las veces.
 
 
+### 9.2b El combate por parejas (2026-12-04, OBS-059)
+
+**Lo que se decidió.** Entre dos formas de los 2 contra 2 (relevos, o los cuatro a la vez en la arena), el usuario eligió la recomendada: «sí, adelante, procede». Los cuatro a la vez obligaba a cambiar las reglas del combate (objetivos, empujes con cuatro, terreno, IA) y toda la pantalla.
+
+**Las reglas** (`TeamBench`, enganchado al motor como `BattleEngine.bench`):
+- Cada lado lleva dos robots: pelea uno y el otro espera fuera.
+- **Relevo:** una acción (`BattleAction.relay`). El de reserva entra en la casilla del que estaba, con la vida, el calor y la energía con que se fue; puede usar las acciones que queden del turno.
+- **Si cae el que pelea:** entra el otro y el turno pasa.
+- **En el banquillo se descansa:** al empezar cada turno de su lado, el de reserva se enfría y recupera energía como si enfriara, sin curarse. Así relevar a un robot sobrecalentado o sin energía es una jugada.
+- Gana quien tumba a los dos. Si a los 120 turnos nadie lo ha hecho (`RulesConfig.pairs_turn_limit`), gana el equipo al que le queda más vida y sale «¡TIEMPO!». Medido con robots de ejemplo (Mítica 30, IA difícil, 12 combates), un combate por parejas dura unos 27 turnos, el doble que uno contra uno, y ninguno se atasca. Con su partida, uno se alargó hasta el tope (200 entonces): un robot se quedó sin poder atacar y el otro solo pisoteaba.
+- **La IA** valora la vida del equipo entero (`BattleAI._team_bar`): relevar no le parece curarse y tumbar al que pelea vale lo que le quedaba. Releva cuando le conviene: con el que pelea sobrecalentado, sin energía o en mal cruce.
+
+**El modo** (pestaña PAREJAS del tablero, entre el Exterminio y el combate libre; `PairsSetup`, `PairsLeague`, `data/campaign.json` «pairs»):
+- **Tu compañero:** el primero de tus otros robots del garaje que pueda pelear, con todo lo tuyo. Si no tienes ninguno armado, te prestan un robot del Orden a tu medida (el de la arena a tu poder) con tus mejoras (`RivalGear.dress` con la parte entera), y el monitor lo dice: «Te prestan: Horno Láser».
+- **Los rivales:** dos de la racha de la arena en el paso de las parejas que llevas ganadas seguidas (hasta el combate 15), cada uno con el equipo de su contrario, su kit, sus mejoras de campo y su piloto.
+- **Lo que paga:** ganar paga lo de ganar en la arena × 2 y, por cada pareja ganada seguida, un 25 % más; la experiencia, × 2 y un 15 % más por cada seguida. Perder paga lo de perder y vuelve a 0; el récord queda, también al perder la partida.
+- **Bloqueo:** como la arena, se cierra mientras la campaña de la liga está en marcha.
+- Con terreno, estados y definitiva, como la arena.
+
+**Cómo se ve.**
+- Arriba, en la esquina de cada lado, una placa con el que espera: su nombre y sus tres rayitas, apagada si ya cayó.
+- El relevo está en el abanico de acciones (dos flechas que se cruzan), con su tarjeta: quién entraría y con cuánta vida.
+- Al relevar, el que sale se desvanece dejando su estela; si cae, revienta y se desploma. El que entra aparece en su casilla con un destello y «¡ENTRA Horno Láser!» (`RelayFx`).
+
+**De paso, en la IA:** una casilla de reparación solo vale lo que al robot le falta de vida. Antes valía su curación entera, y dos robots con la vida llena acampaban cada uno en la suya, en las puntas, sin acercarse nunca.
+
+**Pendiente:** no está calibrado con el simulador; los rivales siguen los pasos de la racha, medidos para el uno contra uno. Visto en vivo con su partida, tres combates: uno de 54 turnos con 3 relevos (uno al caer), uno de 59 turnos y otro que llegó al tope de entonces (200 turnos). Los tres los ganó su pareja.
+
 ### 9.3 La campaña entera: la armería del Orden
 Medido el 2026-11-17 (tools/economy_sweep.ps1). Al pasar de la zona 1, la armería del jugador llega al máximo hacia la zona 4 y, sin nada que la compense, los jefes de la zona 3 en adelante caían con 25 victorias. Ahora **el Orden también tiene su armería**: cada zona fija el nivel de las mejoras de todos sus rivales, jefe incluido (data/campaign.json, `enemy_armory`; el menú lo enseña). Sube zona a zona: 0, 0, 3, 5, 5, 6, 8, 8, 8 y 8. Además se retocaron cinco jefes (data/chassis.json): Égida, Espectro y Colmena algo más débiles, Caldera más resistente y Coloso con resistencias ×1.5.
 

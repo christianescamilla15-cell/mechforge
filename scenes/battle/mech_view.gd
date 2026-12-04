@@ -473,6 +473,15 @@ func destroy(seconds: float) -> Tween:
 	return tween
 
 
+## Vuelve a estar en pie (el relevo del combate por parejas, RelayFx): sin la
+## caida ni el color de destruido.
+func stand_up() -> void:
+	_dead = false
+	rotation = 0.0
+	modulate = Color.WHITE
+	position = _base_position
+
+
 func _draw_sprites(dim: float) -> void:
 	var tint := _body_tint(dim)
 	# Vivo: respira; andando: rebota; apagado: se desploma hacia delante.

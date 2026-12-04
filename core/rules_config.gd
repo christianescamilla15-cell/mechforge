@@ -6,6 +6,9 @@ extends Resource
 
 @export var arena_size: int = 10
 @export var start_positions: Array[Vector2i] = [Vector2i(4, 5), Vector2i(3, 6), Vector2i(2, 8)]
+## Combate por parejas (OBS-059, TeamBench): pasado este turno, si nadie ha
+## tumbado a los dos, gana el equipo al que le queda mas vida.
+@export var pairs_turn_limit: int = 120
 @export var actions_per_turn: int = 2
 
 @export var max_weight: int = 1000

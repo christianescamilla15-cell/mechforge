@@ -61,6 +61,10 @@ var speed: float = 1.0
 ## Escenario del combate (data/stages.json); vacio = el de por defecto.
 var stage: Dictionary = {}
 var names: Array[String] = [Txt.t("you"), Txt.t("rival")]
+## Combate por parejas (OBS-059, TeamBench): el robot que espera de cada lado
+## (null, sin el) y su nombre. Se ponen antes de start.
+var reserves: Array[MechBuild] = [null, null]
+var reserve_names: Array[String] = ["", ""]
 ## Si al terminar se ofrece repetir el combate, y con que texto ("" = revancha).
 var allow_rematch: bool = true
 var rematch_text: String = ""
@@ -140,6 +144,11 @@ func start(
 	if states != null:
 		engine.extra_rules.append(states)
 	engine.set_ultimate(ultimate)
+	if reserves[0] != null or reserves[1] != null:
+		engine.bench = TeamBench.new()
+		for side in 2:
+			if reserves[side] != null:
+				engine.bench.add(engine, side, reserves[side])
 	_arena.set_terrain(engine.terrain)
 	_shown = 0
 	_busy = true
@@ -154,7 +163,7 @@ func start(
 	for i in 2:
 		_arena.mechs[i].setup(engine.mechs[i].build, 1 if i == 0 else -1)
 	_hud.player = player
-	_hud.build_for(engine.mechs[player])
+	_hud.build_for(engine.mechs[player], engine.bench)
 	_announced = -1
 	_hud_turn = -1
 	# Espera a que el contenedor tenga tamano antes de colocar los mechs.
@@ -286,7 +295,7 @@ func _play_event(entry: Dictionary) -> void:
 			RuleFx.hit_texts(_arena, entry, _state[target]["pos"])
 			var crit: bool = entry.get("crit", false)
 			if entry.has("guard"):
-				_break_guard(entry, target)
+				GuardField.on_hit(self, entry, target)
 			if damage > 0:
 				_arena.mechs[target].hit(step, shot_color)
 				var tier := _impact_tier(def, damage, target)
@@ -401,6 +410,10 @@ func _play_event(entry: Dictionary) -> void:
 			var label := "+%d %% %s" % [percent, Txt.t("drop_%s_short" % entry["kind"])]
 			_arena.float_text(snapshot[entry["who"]]["pos"], label, COLOR_DROP)
 			await get_tree().create_timer(step).timeout
+		"relay":
+			await RelayFx.play(self, entry, step)
+		"timeout":
+			_hud.announce(Txt.t("pairs_timeout"), BattleHud.GOLD)
 		"win":
 			var loser := 1 - int(entry["winner"])
 			# El golpe final se congela mas y el KO completo (OBS-052).
@@ -437,6 +450,27 @@ func _approach(event: String, entry: Dictionary, actor: int, point: Vector2, ste
 				_arena.dust(point, step * 0.5)
 		_:
 			await mover.move_to(point, step).finished
+
+
+## Los que esperan de cada lado para la esquina del HUD (combate por
+## parejas); vacio sin el.
+func _bench_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [{}, {}]
+	for side in 2 if engine.bench != null else 0:
+		for mech: BattleMech in engine.bench.reserves[side]:
+			rows[side] = {
+				"name": reserve_name(side, mech.roster),
+				"health": float(mech.health) / maxf(1.0, mech.max_health),
+				"heat": float(mech.heat) / maxf(1.0, mech.heat_cap),
+				"energy": float(mech.energy) / maxf(1.0, mech.energy_cap),
+			}
+	return rows
+
+
+## El nombre del robot `roster` de `side` (combate por parejas): el que
+## empieza lleva el del lado; el que espera, el suyo.
+func reserve_name(side: int, roster: int) -> String:
+	return names[side] if roster == 0 or reserve_names[side] == "" else reserve_names[side]
 
 
 ## Lo que suena al moverse segun sus piernas (OBS-059, punto 3): pasos, el
@@ -627,38 +661,6 @@ func _float_answer(entry: Dictionary, actor: int, target: int, step: float) -> v
 		_arena.float_text(cell, Txt.t("fx_absorb", [int(entry["absorbed"])]), COLOR_COOL)
 
 
-## El escudo que se compra (OBS-022) para un golpe: lo que paro, en su
-## color, y la pared que tiembla; si se rompe, estalla.
-func _break_guard(entry: Dictionary, target: int) -> void:
-	Sfx.play("escudo")
-	var field := _guard_field(target)
-	var tint := field.color if field != null else COLOR_COOL
-	_arena.float_text(_state[target]["pos"], Txt.t("guard_hit", [int(entry["guard"])]), tint)
-	if field == null:
-		return
-	if entry.get("guard_broken", false):
-		field.burst()
-	else:
-		field.flash()
-
-
-## La pared del escudo que se compra de un robot (la crea la primera vez),
-## del color de su escudo; null si no lleva.
-func _guard_field(index: int) -> GuardField:
-	if int(_state[index].get("guard_max", 0)) <= 0:
-		return null
-	var view := _arena.mechs[index]
-	var field := view.get_node_or_null("Escudo") as GuardField
-	if field == null:
-		field = GuardField.new()
-		field.name = "Escudo"
-		var build := engine.mechs[index].build
-		field.color = ShotFx.ammo_color(build.paint_of("shield"))
-		view.add_child(field)
-	field.height = view.body_height() / maxf(absf(view.scale.y), 0.01)
-	return field
-
-
 ## El manto de plasma de un robot (lo crea la primera vez); null si no lleva.
 func _mantle(index: int) -> PlasmaMantle:
 	if int(_state[index].get("layer_max", 0)) <= 0:
@@ -677,7 +679,8 @@ func _show_state() -> void:
 	var vitals: Array[Dictionary] = []
 	for i in 2:
 		var state := _state[i]
-		var health := float(state["health"]) / float(maxi(engine.mechs[i].max_health, 1))
+		var top := int(state.get("max_health", engine.mechs[i].max_health))
+		var health := float(state["health"]) / float(maxi(top, 1))
 		var energy := float(state["energy"]) / float(maxi(state["energy_cap"], 1))
 		var stuck: bool = state.get("immobilized", false)
 		var disabled: String = state.get("disabled", "")
@@ -689,7 +692,7 @@ func _show_state() -> void:
 		var mantle := _mantle(i)
 		if mantle != null:
 			mantle.share = layer
-		var field := _guard_field(i)
+		var field := GuardField.of(self, i)
 		if field != null:
 			field.share = float(state.get("guard", 0)) / maxf(1.0, float(state["guard_max"]))
 		(
@@ -707,6 +710,7 @@ func _show_state() -> void:
 			)
 		)
 	_hud.show_state(vitals, _hud_turn, _hud_actions)
+	_hud.bench = _bench_rows()
 
 
 func _place_mechs() -> void:
@@ -775,6 +779,8 @@ func _live_state(index: int) -> Dictionary:
 		"cooling": m.cooling,
 		"regen": m.energy_regen,
 		"res": m.res.duplicate(),
+		"max_health": m.max_health,
+		"roster": m.roster,
 		"guard": m.guard_left,
 		"guard_max": m.guard_max,
 	}

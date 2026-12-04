@@ -123,6 +123,25 @@ func exterminio(result: Dictionary, level: int) -> Dictionary:
 	return {"note": note, "again": again, "back": back}
 
 
+## Tras una pareja (OBS-059): lo que pago y cuantas van seguidas (y si es
+## record), o que vuelven a cero; las teclas, otra pareja y el menu.
+func pairs(result: Dictionary, level: int) -> Dictionary:
+	var gold := HangarProps.thousands(result["gold"])
+	var note := ""
+	if bool(result.get("won", false)):
+		note = Txt.t("pairs_won", [int(result["streak"]), gold])
+		if bool(result.get("record", false)):
+			note += String.chr(10) + Txt.t("pairs_record", [int(result["best"])])
+	else:
+		note = Txt.t("pairs_lost", [int(result["step"]), int(result["best"])])
+		note += String.chr(10) + Txt.t("result_reward", [result["gold"]])
+	if int(result.get("xp", 0)) > 0:
+		note += String.chr(10) + Txt.t("pairs_xp", [HangarProps.thousands(result["xp"])])
+	if bool(result.get("level_up", false)):
+		note += String.chr(10) + Txt.t("result_level_up", [level])
+	return {"note": note, "again": Txt.t("pairs_again"), "back": Txt.t("menu")}
+
+
 ## Lo que se apunta de un combate (OBS-051; salio de MainScreen).
 static func log_entry(
 	battle: BattleScreen, spec: Dictionary, player_won: bool, result: Dictionary

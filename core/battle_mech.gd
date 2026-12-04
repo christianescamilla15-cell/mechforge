@@ -21,6 +21,9 @@ class Slot:
 
 
 var build: MechBuild
+## Que robot de su lado es (combate por parejas, TeamBench): 0 el que
+## empieza, 1 el de reserva.
+var roster: int = 0
 var position: int = 0
 var max_health: int = 0
 ## Manto de plasma (ChassisDef.shield_layer): vida de mas que se gasta antes
@@ -157,6 +160,7 @@ func _init(p_build: MechBuild = null, rules: RulesConfig = null, p_position: int
 func clone() -> BattleMech:
 	var copy := BattleMech.new()
 	copy.build = build
+	copy.roster = roster
 	copy.position = position
 	copy.max_health = max_health
 	copy.health = health
@@ -463,7 +467,9 @@ func can_jump() -> bool:
 func snapshot() -> Dictionary:
 	return {
 		"pos": position,
+		"roster": roster,
 		"health": health,
+		"max_health": max_health,
 		"layer": layer,
 		"layer_max": layer_max,
 		"guard": guard_left,

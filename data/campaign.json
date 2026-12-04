@@ -6,6 +6,14 @@
     "league": 3000,
     "rematch": 7500
   },
+  "pairs": {
+    "comment": "Combate por parejas (OBS-059, decidido por el usuario: 2 contra 2 por relevos). Tus dos robots (el segundo, el de tu garaje o uno prestado) contra dos rivales de la racha en el paso de las parejas que llevas ganadas seguidas, hasta max_step. Ganar paga lo de ganar en la arena por gold_mult y la experiencia por xp_mult, y cada pareja ganada seguida suma gold_growth y xp_growth; perder vuelve a 0 (el record queda).",
+    "gold_mult": 2.0,
+    "gold_growth": 0.25,
+    "xp_mult": 2.0,
+    "xp_growth": 0.15,
+    "max_step": 14
+  },
   "exterminio": {
     "comment": "Exterminio (OBS-053): oleadas sin final. Las primeras siguen los pasos de arena_streak; despues de la ultima, el rival suma edge_growth de plus por oleada. Cada victoria paga la de ganar en la arena por (1 + gold_growth x oleadas ganadas) y la experiencia por (1 + xp_growth x oleadas ganadas); no se arriesga. wave_edge (OBS-055): si es mayor que 0, el plus de cada oleada es wave_edge x oleadas ganadas (sustituye al de la racha y a edge_growth; el poder, la clase, el entrenamiento y la IA siguen los pasos de la racha). Medido con su robot y la IA dificil: 0.02 gana entera la 15 siempre; 0.04, la 15 el 6 %; 0.03, la 10 el 94 %, la 15 el 56 % y la 20 ninguna. Con el terreno y los estados (OBS-055) su robot va mejor: 0.03 da la 20 el 63 %; 0.04, el 25 %; 0.05 (elegido), la 10 el 88 %, la 15 el 56 % y la 20 el 19 %. robots (OBS-055): cada oleada son esos robots seguidos, sin reparar entre uno y otro (vida, calor, energia, kits y usos siguen como queden); cada uno paga al ganarle, y la oleada se pasa al tumbar al ultimo. champions (OBS-054): cada every oleadas sale el campeon de una liga, por orden (la 10 el de la liga 1, la 20 el de la 2... y vuelta a empezar), con su habilidad, su entrenamiento y la IA difficulty (MASTER, la implacable), al poder de la oleada, como ultimo robot de la suya; ganarle da points puntos de mejora y un arma de arena del rango rank (1 bronce, 2 plata, 3 oro), segun cuantos campeones van en la tanda (el ultimo valor se repite).",
     "edge_growth": 0.06,

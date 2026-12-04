@@ -46,7 +46,7 @@ func shield_test() -> void:
 	main._on_arena_pressed()
 	var battle := main._battle
 	battle.player_ai = BattleAI.new(BattleAI.Difficulty.HARD, 7)
-	battle.speed = 1.5
+	battle.speed = float(main._args.get("speed", "1.5"))
 	var mechs := battle.engine.mechs
 	print(
 		(
@@ -292,4 +292,69 @@ func exit_test() -> void:
 		await get_tree().create_timer(0.6).timeout
 		print("SALIR %s: abierto=%s, tras el rotulo=%s" % [page, before, workshop.current_page()])
 	await shot("cerrado")
+	get_tree().quit(0)
+
+
+## Prueba en vivo del combate por parejas (OBS-059, `--menu-shot=parejas`,
+## con `--real-profile` y sin guardar): la pestaña de parejas en el monitor
+## (los dos rivales y tu compañero) y un combate entero con la IA llevando
+## tus robots: el banquillo de cada lado y los relevos (capturas durante
+## cada uno). Dice cuantos relevos hubo, cuantos al caer y quien gano.
+func pairs_test() -> void:
+	await get_tree().create_timer(0.8).timeout
+	var hangar := main.open_workshop()
+	await get_tree().create_timer(0.5).timeout
+	hangar.open_missions("pairs")
+	await get_tree().create_timer(2.6).timeout
+	await shot("monitor")
+	var mate := PairsSetup.partner(main)
+	print("PAREJAS compañero=%s prestado=%s" % [mate["name"], mate["loaned"]])
+	main.start_mission("pairs")
+	var battle := main._battle
+	battle.player_ai = BattleAI.new(BattleAI.Difficulty.HARD, 5)
+	battle.speed = float(main._args.get("speed", "1.5"))
+	await get_tree().create_timer(2.0).timeout
+	await shot("inicio")
+	var seen := 0
+	var waited := 0.0
+	while waited < 240.0 and not battle.engine.is_over() and main._battle == battle:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+		var playing := battle._shown - 1
+		if playing >= 0 and playing < battle.engine.events.size() and seen < 4:
+			var entry: Dictionary = battle.engine.events[playing]
+			if entry["event"] == "relay" and int(entry.get("_shot", 0)) == 0:
+				entry["_shot"] = 1
+				seen += 1
+				await get_tree().create_timer(0.35).timeout
+				await shot("relevo_%d" % seen)
+	await get_tree().create_timer(3.0).timeout
+	await shot("final")
+	var relays := 0
+	var falls := 0
+	for entry in battle.engine.events:
+		if entry["event"] == "relay":
+			relays += 1
+			falls += 1 if entry.get("ko", false) else 0
+	var kinds := {}
+	var damage := [0, 0]
+	for entry in battle.engine.events.slice(battle.engine.events.size() / 2):
+		var key := "%s/%d" % [entry["event"], int(entry["actor"])]
+		kinds[key] = int(kinds.get(key, 0)) + 1
+		damage[int(entry["actor"])] += int(entry.get("damage", 0))
+	print("PAREJAS segunda mitad: %s dano=%s" % [kinds, damage])
+	for side in 2:
+		var mech: BattleMech = battle.engine.mechs[side]
+		print(
+			(
+				"PAREJAS lado %d: %s vida %d/%d pos %d"
+				% [side, mech.build.torso.id, mech.health, mech.max_health, mech.position]
+			)
+		)
+	print(
+		(
+			"PAREJAS relevos=%d al caer=%d gana=%s turnos=%d"
+			% [relays, falls, battle.engine.winner, battle.engine.turn_number]
+		)
+	)
 	get_tree().quit(0)
