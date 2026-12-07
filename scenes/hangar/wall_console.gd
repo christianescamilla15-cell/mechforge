@@ -9,8 +9,8 @@ extends Control
 ##   para subirla;
 ## - habilidades: las tres ramas del arbol, de abajo arriba; las aprendidas
 ##   encendidas, la siguiente de cada rama latiendo; se pulsa para aprenderla;
-## - robot: la ficha del robot que usas y, si tienes mas de uno, desmontarlo
-##   (dos pulsaciones);
+## - robot: la ficha del robot que usas y, si tienes mas de uno, quitarlo
+##   del garaje manteniendo pulsada su tecla (HOLD_SECONDS);
 ## - ajustes (el cuadro de control de la pared): la velocidad de las
 ##   animaciones, la pantalla completa, el volumen de cada canal (se pulsa o
 ##   se arrastra su barra) y salir del juego, que pide dos pulsaciones.
@@ -54,6 +54,10 @@ const HEAD := 46.0
 const FOOT := 58.0
 ## Segmentos de una barra de volumen (cada uno, un 5 %).
 const VOLUME_STEPS := 20
+## Quitar un robot del garaje pide mantener pulsada su tecla este tiempo. Con
+## dos pulsaciones se borraba sin querer: la tecla queda encima del torso y
+## dos clics ahi se llevaron el robot entero del jugador (OBS-060).
+const HOLD_SECONDS := 1.5
 ## Ancho de los nombres de las ramas en el arbol de mejoras.
 const TREE_NAMES := 150.0
 
@@ -82,8 +86,11 @@ var _since_draw := 0.0
 var _hover := ""
 ## Barra de volumen que se esta arrastrando ("" = ninguna).
 var _dragging := ""
-## Tecla armada ("quit" o "remove"): la siguiente pulsacion la cumple.
+## Tecla armada ("quit"): la siguiente pulsacion la cumple.
 var _armed := ""
+## La tecla que se mantiene pulsada ("remove" o "") y cuanto lleva.
+var _holding := ""
+var _held := 0.0
 var _zones: Dictionary[String, Rect2] = {}
 var _grow: Tween
 
@@ -93,11 +100,17 @@ func _ready() -> void:
 	visible = false
 	_font = get_theme_default_font()
 	mouse_exited.connect(_set_hover.bind(""))
+	mouse_exited.connect(_let_go)
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _holding != "":
+		_held += delta
+		if _held >= HOLD_SECONDS:
+			_let_go()
+			remove_pressed.emit()
 	_time += delta
 	_since_draw += delta
 	if _since_draw >= REDRAW_SECONDS:
@@ -129,6 +142,7 @@ func open(p_state: Dictionary, from: Rect2, to: Rect2, instant: bool = false) ->
 		return
 	_hover = ""
 	_armed = ""
+	_let_go()
 	visible = true
 	_open = 0.0
 	Sfx.play("ui_abrir")
@@ -141,6 +155,7 @@ func close(instant: bool = false) -> void:
 		return
 	_kind = ""
 	_set_hover("")
+	_let_go()
 	_tween_open(0.0, 0.0 if instant else GROW_SECONDS * 0.8)
 
 
@@ -266,6 +281,8 @@ func _gui_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion != null:
 		_set_hover(zone_at(motion.position))
+		if _holding != "" and _hover != _holding:
+			_let_go()
 		# Arrastrar una barra de volumen la lleva con el raton.
 		if _dragging != "" and motion.button_mask & MOUSE_BUTTON_MASK_LEFT != 0:
 			_set_volume(_dragging, motion.position.x)
@@ -275,9 +292,18 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if not click.pressed:
 		_dragging = ""
+		_let_go()
 		return
 	accept_event()
 	var zone := zone_at(click.position)
+	if zone == "remove":
+		# Se cumple en _process si se mantiene pulsada HOLD_SECONDS.
+		_holding = zone
+		_held = 0.0
+		_armed = ""
+		Sfx.play("ui_habilidad")
+		queue_redraw()
+		return
 	if zone.begins_with("vol:"):
 		_dragging = zone
 		_armed = ""
@@ -338,26 +364,39 @@ func press(zone: String) -> void:
 	elif zone == "full":
 		setting_changed.emit("fullscreen", not bool(state.get("fullscreen", false)))
 		Sfx.play("ui_clic")
-	# Salir del juego y desmontar el robot piden dos pulsaciones: la primera
-	# solo deja la tecla armada.
-	if zone == "quit" or zone == "remove":
+	# Salir del juego pide dos pulsaciones: la primera solo deja la tecla
+	# armada. Quitar el robot no se hace pulsando: se mantiene (_gui_input).
+	if zone == "quit":
 		if _armed != zone:
 			_armed = zone
 			Sfx.play("ui_habilidad")
-		elif zone == "quit":
-			_armed = ""
-			quit_pressed.emit()
 		else:
 			_armed = ""
-			remove_pressed.emit()
+			quit_pressed.emit()
 	else:
 		_armed = ""
 	queue_redraw()
 
 
-## La tecla que esta armada ("quit", "remove" o "").
+## La tecla que esta armada ("quit" o "").
 func armed() -> String:
 	return _armed
+
+
+## Cuanto lleva mantenida la tecla de quitar el robot, de 0 a 1 (0 si no se
+## esta pulsando).
+func holding() -> float:
+	return clampf(_held / HOLD_SECONDS, 0.0, 1.0) if _holding != "" else 0.0
+
+
+## Se solto la tecla que se mantenia (o el raton se fue de ella): no pasa
+## nada.
+func _let_go() -> void:
+	if _holding == "":
+		return
+	_holding = ""
+	_held = 0.0
+	queue_redraw()
 
 
 func _row(id: String) -> Dictionary:
@@ -770,7 +809,7 @@ func _draw_robot(glass: Rect2, alpha: float) -> void:
 	if not _zones.has("remove"):
 		return
 	_draw_danger_key(
-		"remove", _zones["remove"], Txt.t("robots_remove"), Txt.t("robots_remove_again"), alpha
+		"remove", _zones["remove"], Txt.t("robots_remove"), Txt.t("robots_remove_hold"), alpha
 	)
 
 
@@ -904,7 +943,8 @@ func _draw_danger_key(
 	zone: String, rect: Rect2, label: String, again: String, alpha: float
 ) -> void:
 	var hover := _hover == zone
-	var ready := _armed == zone
+	var held := _holding == zone
+	var ready := _armed == zone or held
 	var plate := TechStyle.plate(
 		Color("2a1a1c"), BAD if hover or ready else Color("7a4040"), 0.0, 6.0
 	)
@@ -912,6 +952,11 @@ func _draw_danger_key(
 	plate.bolts = false
 	plate.glow = 0.5 if hover or ready else 0.0
 	plate.draw(get_canvas_item(), rect)
+	if held:
+		# La tecla se llena mientras se mantiene; al llenarse, se cumple.
+		var fill := rect.grow(-3.0)
+		fill.size.x *= holding()
+		draw_rect(fill, Color(BAD, 0.45 * alpha))
 	var tone := Color.WHITE if hover else BAD
 	if ready:
 		label = again

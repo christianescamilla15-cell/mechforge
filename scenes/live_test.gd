@@ -339,25 +339,26 @@ func garage_test() -> void:
 	await get_tree().create_timer(0.8).timeout
 	print("GARAJE clic en la primera bahia: activo=%d" % profile.active)
 	await shot("base_cambia_de_robot")
-	# La ficha del robot: desmontarlo pide dos pulsaciones, sin ventanas.
+	# La ficha del robot: quitarlo pide mantener la tecla (OBS-060); dos
+	# clics no hacen nada.
 	await _click(stage._sign_rect().get_center())
 	await get_tree().create_timer(0.6).timeout
 	var console := stage.console
 	var remove := console.global_position + console.zone_rect("remove").get_center()
 	await _click(remove)
-	await get_tree().create_timer(0.25).timeout
-	print(
-		(
-			"GARAJE desmontar, primera pulsacion: armado=%s robots=%d"
-			% [console.armed() == "remove", profile.mechs.size()]
-		)
-	)
-	await shot("desmontar_armado")
 	await _click(remove)
+	await get_tree().create_timer(0.3).timeout
+	print("GARAJE quitar con dos clics: robots=%d" % profile.mechs.size())
+	var window_at := get_viewport().get_final_transform() * remove
+	_mouse_button(window_at, true)
+	await get_tree().create_timer(WallConsole.HOLD_SECONDS * 0.6).timeout
+	await shot("quitar_manteniendo")
+	await get_tree().create_timer(WallConsole.HOLD_SECONDS * 0.6).timeout
+	_mouse_button(window_at, false)
 	await get_tree().create_timer(0.6).timeout
 	print(
 		(
-			"GARAJE desmontar, segunda pulsacion: robots=%d abierto='%s'"
+			"GARAJE quitar manteniendo: robots=%d abierto='%s'"
 			% [profile.mechs.size(), hangar.current_page()]
 		)
 	)

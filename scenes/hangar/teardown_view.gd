@@ -40,6 +40,16 @@ const SPOTS: Dictionary[String, Vector2] = {
 }
 ## Alto del torso, como parte del alto de la vista: marca la escala de todo.
 const TORSO_SHARE := 0.22
+## Un hueco sin pieza (arma o asistente) ocupa esto, como parte del alto de
+## la vista: se ve su cuna con la silueta de lo que iria y se pulsa para
+## montarle algo. Antes no salia y no habia donde pulsar (OBS-060).
+const EMPTY_SHARE: Dictionary[String, Vector2] = {
+	"side0": Vector2(0.2, 0.09),
+	"side1": Vector2(0.2, 0.09),
+	"top0": Vector2(0.24, 0.08),
+	"chest": Vector2(0.14, 0.08),
+	"assist": Vector2(0.13, 0.13),
+}
 ## Los sistemas, a cada lado de la columna (de arriba abajo).
 const SYSTEMS_LEFT: Array[String] = ["health", "resistance", "heat", "energy"]
 const SYSTEMS_RIGHT: Array[String] = ["damage", "core", "assist", "backfire"]
@@ -131,6 +141,8 @@ func _layout() -> void:
 	_unit = size.y * TORSO_SHARE / maxf(torso.size.y, 1.0)
 	for slot: String in SPOTS:
 		var rect := _piece_rect(slot)
+		if rect.size == Vector2.ZERO:
+			rect = _empty_rect(slot)
 		if rect.size != Vector2.ZERO:
 			_rects["slot:" + slot] = rect
 	var height := size.y * SYSTEM_STEP * 0.8
@@ -191,6 +203,16 @@ func _piece_rect(slot: String) -> Rect2:
 	var spot: Vector2 = SPOTS[slot]
 	var center := Vector2(size.x * spot.x, size.y * spot.y)
 	return Rect2(center - size_px * 0.5, size_px)
+
+
+## El sitio de un hueco vacio (EMPTY_SHARE) en la vista; vacio si ese hueco
+## no lleva silueta o el robot no lo tiene.
+func _empty_rect(slot: String) -> Rect2:
+	if not EMPTY_SHARE.has(slot) or not _slot_info.has(slot):
+		return Rect2()
+	var size_px := EMPTY_SHARE[slot] * size.y
+	var spot: Vector2 = SPOTS[slot]
+	return Rect2(Vector2(size.x * spot.x, size.y * spot.y) - size_px * 0.5, size_px)
 
 
 ## Con que se dibuja una pieza: {"set", "kind", "rect" (en unidades, sin
@@ -463,6 +485,9 @@ func _draw_piece(slot: String) -> void:
 	var key := "slot:" + slot
 	if key == selected or key == hover:
 		_glow(rect, GOLD if key == selected else LINE)
+	if art.is_empty():
+		_draw_empty(slot, rect)
+		return
 	var element := _element_of(slot)
 	if art.has("assist"):
 		var bob := Vector2(0.0, sin(_time * 3.1) * 3.0)
@@ -483,6 +508,33 @@ func _draw_piece(slot: String) -> void:
 	var item := _build.item_at(slot) if _build != null else null
 	_sprites.draw_dressed(self, art["set"], art["kind"], element, Color.WHITE, offset, item, _time)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Un hueco sin pieza: la silueta de lo que iria, como un holograma que late,
+## con un "+" para montarle algo (o el candado si aun no se abre).
+func _draw_empty(slot: String, rect: Rect2) -> void:
+	var ghost := Color(LINE, 0.3 + 0.12 * sin(_time * 2.0))
+	var c := rect.get_center()
+	if slot == "assist":
+		draw_arc(c, rect.size.y * 0.34, 0.0, TAU, 32, ghost, 1.5, true)
+	else:
+		# Un arma cualquiera de perfil: el cuerpo y el canon, hacia fuera.
+		var out := -1.0 if SPOTS[slot].x < 0.5 else 1.0
+		var body := Rect2(c - rect.size * Vector2(0.2, 0.2), rect.size * Vector2(0.4, 0.4))
+		body.position.x -= out * rect.size.x * 0.1
+		var barrel := Rect2(Vector2.ZERO, rect.size * Vector2(0.36, 0.16))
+		barrel.position.y = c.y - barrel.size.y * 0.5
+		barrel.position.x = body.end.x if out > 0.0 else body.position.x - barrel.size.x
+		draw_rect(body, ghost, false, 1.5)
+		draw_rect(barrel, ghost, false, 1.5)
+	if str(_slot_info.get(slot, {}).get("locked", "")) != "":
+		_lock(c, rect.size.y * 0.2)
+		return
+	var arm := minf(rect.size.y * 0.2, 12.0)
+	var plus := Color(LINE, 0.6 + 0.25 * sin(_time * 2.0))
+	draw_circle(c, arm * 1.6, Color(STEEL_DARK, 0.8))
+	draw_line(c - Vector2(arm, 0.0), c + Vector2(arm, 0.0), plus, 2.5)
+	draw_line(c - Vector2(0.0, arm), c + Vector2(0.0, arm), plus, 2.5)
 
 
 ## El color (elemento) con el que se ve una pieza: su pintura o el suyo.

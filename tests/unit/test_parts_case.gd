@@ -157,3 +157,27 @@ func test_el_estuche_deja_ver_el_engrane_de_los_ajustes() -> void:
 		stage.show_case(_brief.rack(_profile(), slot), "slot:" + slot, true)
 		var box := Rect2(stage.parts_case.position, stage.parts_case.size).grow(CLOSE_ROOM)
 		assert_false(box.intersects(gear), slot + ": el engrane a la vista")
+
+
+## Un robot sin armas (OBS-060: "como se supone que monte un arma?"): sus
+## huecos vacios salen con su cuna y su silueta y se pulsan para montar.
+func test_los_huecos_sin_arma_se_ven_y_se_pulsan() -> void:
+	var stage := HangarStage.new()
+	stage.size = Vector2(1600, 900)
+	add_child_autofree(stage)
+	var profile := _profile()
+	for slot: String in ["side0", "side1", "top0", "chest"]:
+		Garage.set_slot(profile.build, slot, "")
+	var build := _library.make("fisico_vanguardia", _catalog, _brief.rules, ItemDef.Tier.COMMON, 6)
+	build.sides.clear()
+	build.tops.clear()
+	build.chest = null
+	stage.show_build(build, [] as Array[String])
+	var view := stage.teardown
+	view.show_state(_brief.teardown(profile, build))
+	for slot: String in ["side0", "side1", "top0", "chest"]:
+		var rect := view.rect_of("slot:" + slot)
+		assert_ne(rect, Rect2(), "%s se ve" % slot)
+		assert_eq(view.item_at(rect.get_center()), "slot:" + slot, "%s se pulsa" % slot)
+	assert_lt(view.rect_of("slot:side1").end.x, view.rect_of("slot:torso").position.x)
+	assert_gt(view.rect_of("slot:side0").position.x, view.rect_of("slot:torso").end.x)
